@@ -40,4 +40,10 @@
     else if (media.addListener) media.addListener(onChange);
   }
   apply();
+
+  // App feel: block pinch-zoom gestures that some browsers allow despite the viewport setting (e.g. iOS Safari).
+  var stop = function (e) { e.preventDefault(); };
+  document.addEventListener('gesturestart', stop, { passive: false });
+  document.addEventListener('gesturechange', stop, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 })();
