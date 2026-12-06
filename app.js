@@ -2,6 +2,8 @@
 // The /exec URL and token live in localStorage on this device only and are only ever sent in a POST body.
 
 import * as E from './engine.js';
+import * as L from './ledger.js';
+import * as Lock from './lock.js';
 import { makeDemoState } from './demo-data.js';
 
 const LS = { url: 'cb.execUrl', token: 'cb.token', demo: 'cb.demo', config: 'cb.localConfig', cycleClose: 'cb.lastCycleClose', paid: 'cb.paidStatements' };
@@ -43,7 +45,27 @@ const app = {
   syncing: false,
   lastError: null,
   backfill: null,
+  // Activity tab
+  filter: { q: '', accountId: '', category: '', status: 'all', range: '90d', sort: 'new' },
+  activityLimit: 150,
+  openTxn: null,
+  // Lock screen
+  locked: !!Lock.readLock(),
+  pinEntry: '',
+  lockMsg: '',
+  hiddenAt: 0,
+  pinSetup: null, // { step: 'new'|'confirm'|'remove', first }
 };
+const PRIVACY_KEY = 'cb.privacy';
+const isPrivate = () => localStorage.getItem(PRIVACY_KEY) === '1';
+function applyPrivacy() {
+  document.documentElement.classList.toggle('privacy', isPrivate());
+  const b = document.getElementById('privacyBtn');
+  if (b) {
+    b.setAttribute('aria-pressed', String(isPrivate()));
+    b.title = isPrivate() ? 'Show amounts' : 'Hide amounts';
+  }
+}
 
 // ------------------------------------------------------------------ storage
 
@@ -439,10 +461,69 @@ function renderChrome() {
 function render() {
   if (!app.baseRules) return;
   refreshRules();
+  applyPrivacy();
+  const lockEl = document.getElementById('lockScreen');
+  document.documentElement.classList.toggle('is-locked', app.locked);
+  if (app.locked) {
+    lockEl.hidden = false;
+    lockEl.innerHTML = viewLock();
+    document.getElementById('main').innerHTML = '';
+    return;
+  }
+  lockEl.hidden = true;
+  lockEl.innerHTML = '';
   renderChrome();
   const main = document.getElementById('main');
-  const views = { now: viewNow, spend: viewSpend, inbox: viewInbox, vault: viewVault, settings: viewSettings };
+  const views = { now: viewNow, spend: viewSpend, activity: viewActivity, inbox: viewInbox, vault: viewVault, settings: viewSettings };
+  main.dataset.view = app.tab;
   main.innerHTML = (views[app.tab] || viewNow)();
+}
+
+// ------------------------------------------------------------------ lock screen
+
+function viewLock() {
+  const lock = Lock.readLock();
+  const dots = Array.from({ length: lock?.len || 4 }, (_, i) => `<i class="${i < app.pinEntry.length ? 'on' : ''}"></i>`).join('');
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', lock?.bio ? 'bio' : '', '0', '⌫']
+    .map((k) =>
+      k === 'bio'
+        ? `<button data-action="lock-bio" aria-label="Unlock with fingerprint"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11v3m-4.5-3a4.5 4.5 0 0 1 9 0v1.5M5 9.5a7 7 0 0 1 14 0V12m-10 6c1-1.5 1.5-3.5 1.5-6M15 13.5c0 2.5-.5 4.5-1.5 6"/></svg></button>`
+        : k
+          ? `<button data-action="lock-key" data-key="${k}">${k}</button>`
+          : '<span></span>',
+    )
+    .join('');
+  return `<div class="lock-inner">
+    <img src="./icon.svg" alt="" class="lock-logo">
+    <div class="lock-title">CardBrain is locked</div>
+    <div class="lock-dots" aria-label="${app.pinEntry.length} digits entered">${dots}</div>
+    <div class="lock-msg small" role="status">${esc(app.lockMsg)}</div>
+    <div class="keypad lock-keys">${keys}</div>
+    <button class="btn ghost sm" data-action="lock-forgot" style="margin-top:14px">Forgot PIN?</button>
+  </div>`;
+}
+
+async function lockKey(k) {
+  const len = Lock.readLock()?.len || 4;
+  if (k === '⌫') app.pinEntry = app.pinEntry.slice(0, -1);
+  else if (app.pinEntry.length < len) app.pinEntry += k;
+  app.lockMsg = '';
+  render();
+  if (app.pinEntry.length === len) {
+    const r = await Lock.checkPin(app.pinEntry);
+    if (r.ok) return unlock();
+    app.pinEntry = '';
+    app.lockMsg = r.waitMs ? `Too many tries. Wait ${Math.ceil(r.waitMs / 1000)} s.` : `Wrong PIN · ${r.triesLeft} ${r.triesLeft === 1 ? 'try' : 'tries'} left`;
+    render();
+  }
+}
+
+function unlock() {
+  app.locked = false;
+  app.pinEntry = '';
+  app.lockMsg = '';
+  render();
+  sync();
 }
 
 function connectBanner() {
@@ -499,6 +580,7 @@ function viewNow() {
     <h2>Best card right now</h2>
     <div class="tiles">${tiles}</div>
 
+    <div class="cols"><section>
     <h2>${esc(E.accountById(app.rules, 'AXIS_SM')?.short ?? '')} ••${esc(smLast4())} unlock meter</h2>
     <div class="card stack">
       <div class="row between small"><span class="muted">Other UPI / card spend (O) toward the ₹10,000 floor</span><span class="num">${money(sm.O)} / ${money(floor)}</span></div>
@@ -512,6 +594,7 @@ function viewNow() {
       <div class="small muted">${esc(unlockMsg)} Cycle ends ${fmtDate(new Date(sm.end.getTime() - 1).toISOString())}.</div>
     </div>
 
+    </section><section>
     <h2>Gates</h2>
     <div class="card stack">
       ${gates
@@ -523,7 +606,8 @@ function viewNow() {
           </div>`,
         )
         .join('')}
-    </div>`;
+    </div>
+    </section></div>`;
 }
 
 function pickPrimary(p, spend) {
@@ -590,7 +674,7 @@ function viewSpend() {
     results = first ? pickPrimary(first, spend) + `<div style="margin-top:10px">${rest.slice(0, 2).map(pickSecondary).join('')}</div>` : `<p class="empty">No card can take this payment.</p>`;
     if (res.picks.length > 3) results += `<details style="margin-top:8px"><summary>All ${res.picks.length} cards</summary><div style="margin-top:6px">${res.picks.slice(3).map(pickSecondary).join('')}</div></details>`;
   }
-  return `
+  return `<div class="split"><div class="split-main">
     <h2>Where are you paying?</h2>
     <div class="strip">${tiles}</div>
     <div class="row" style="margin-top:10px; gap:8px">
@@ -609,9 +693,10 @@ function viewSpend() {
     <div class="amount num"><span class="cur">₹</span>${esc(groupAmount(w.amount))}</div>
     <div class="chips" style="justify-content:center; margin-bottom:8px">${[100, 500, 1000, 2000, 5000].map((v) => `<button class="chip" data-action="quick" data-v="${v}">₹${v.toLocaleString('en-IN')}</button>`).join('')}</div>
     <div class="keypad">${keys}</div>
-
+    </div><div class="split-side">
     <h2>Recommendation</h2>
-    ${results}`;
+    ${results}
+    </div></div>`;
 }
 
 function viewInbox() {
@@ -653,6 +738,205 @@ function viewInbox() {
     </div>`;
 }
 
+// ------------------------------------------------------------------ settings: security
+
+let bioAvailable = false;
+Lock.biometricAvailable().then((v) => (bioAvailable = v));
+
+function securityBlock() {
+  const lock = Lock.readLock();
+  const s = app.pinSetup;
+  if (s) {
+    const title = s.step === 'remove' ? 'Enter your current PIN to remove it' : s.step === 'confirm' ? 'Enter the same PIN again' : 'Choose a 4 to 6 digit PIN';
+    return `<form class="stack" data-form="pin" autocomplete="off" style="padding-top:12px; border-top:1px solid var(--glass-line-soft)">
+      <label class="field"><span>${title}</span><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" name="pin" autofocus></label>
+      ${app.lockMsg ? `<div class="small" style="color:var(--bad)">${esc(app.lockMsg)}</div>` : ''}
+      <div class="btns" style="margin-top:0"><button class="btn primary" type="submit">${s.step === 'remove' ? 'Remove PIN' : 'Continue'}</button><button class="btn ghost" type="button" data-action="pin-cancel">Cancel</button></div>
+    </form>`;
+  }
+  if (!lock) {
+    return `<div class="switch"><div><div>App lock</div><div class="small muted">Ask for a PIN when CardBrain opens.</div></div><button class="btn sm" data-action="pin-new">Set PIN</button></div>`;
+  }
+  const after = lock.afterMin ?? 1;
+  return `
+    <div class="switch"><div><div>App lock is on</div><div class="small muted">${lock.len || 4}-digit PIN</div></div>
+      <div class="row" style="gap:6px"><button class="btn sm" data-action="pin-new">Change</button><button class="btn sm ghost" data-action="pin-remove">Remove</button></div></div>
+    <div class="switch"><div><div>Lock again after</div><div class="small muted">Time in the background</div></div>
+      <select data-input="relock" style="width:auto">${[[0, 'Immediately'], [1, '1 minute'], [5, '5 minutes'], [30, '30 minutes']].map(([v, l]) => `<option value="${v}" ${after === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    ${
+      bioAvailable
+        ? `<div class="switch"><div><div>Fingerprint / face unlock</div><div class="small muted">Uses this phone's screen lock</div></div><input type="checkbox" data-action="bio-toggle" ${lock.bio ? 'checked' : ''}></div>`
+        : ''
+    }
+    <div class="small faint" style="padding-top:6px">The lock hides the app; it does not encrypt data stored on this device.</div>`;
+}
+
+async function submitPin(form) {
+  const pin = form.querySelector('[name=pin]').value.trim();
+  const s = app.pinSetup;
+  app.lockMsg = '';
+  if (s.step === 'remove') {
+    if (await Lock.removePin(pin)) {
+      app.pinSetup = null;
+      toast('App lock removed');
+    } else app.lockMsg = 'Wrong PIN';
+  } else if (s.step === 'new') {
+    if (!Lock.validPin(pin)) app.lockMsg = 'Use 4 to 6 digits';
+    else app.pinSetup = { step: 'confirm', first: pin };
+  } else if (s.step === 'confirm') {
+    if (pin !== s.first) {
+      app.pinSetup = { step: 'new' };
+      app.lockMsg = "PINs didn't match. Try again.";
+    } else {
+      await Lock.setPin(pin, { afterMin: Lock.readLock()?.afterMin ?? 1 });
+      app.pinSetup = null;
+      toast('App lock is on');
+    }
+  }
+  render();
+}
+
+// ------------------------------------------------------------------ activity (search, filters, export)
+
+function activityRows() {
+  return L.filterTxns(app.state.txns, app.rules, app.filter, new Date());
+}
+
+function txnRow(t) {
+  const acct = E.accountById(app.rules, t.account_id);
+  const amt = t.amount_paise === '' || t.amount_paise == null ? null : Number(t.amount_paise);
+  const open = app.openTxn === t.txn_id;
+  const status = t.status || 'confirmed';
+  const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === t.category ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
+  return `<div class="txn ${open ? 'open' : ''} ${status === 'declined' ? 'declined' : ''}" data-bank="${esc(acct?.bank || '')}">
+    <button class="txn-main" data-action="txn-open" data-id="${esc(t.txn_id)}" aria-expanded="${open}">
+      <span class="txn-ic">${esc((t.merchant || t.merchant_raw || '?').trim().charAt(0).toUpperCase())}</span>
+      <span class="grow">
+        <span class="txn-name ellipsis">${esc(t.merchant || t.merchant_raw || 'Unknown')}</span>
+        <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc((t.category || 'other').replace(/_/g, ' '))}</span>
+      </span>
+      <span class="txn-right">${status !== 'confirmed' ? `<span class="tag ${status === 'pending' ? 'warn' : 'bad'}">${status}</span>` : ''}<span class="txn-amt num ${amt != null && amt < 0 ? 'pos' : ''}">${amt == null ? `${esc(t.currency || '')} ${t.fx_amount != null ? (Number(t.fx_amount) / 100).toFixed(2) : ''}` : money(-amt, { sign: amt < 0 })}</span></span>
+    </button>
+    ${
+      open
+        ? `<div class="txn-detail stack">
+            <div class="kv small">
+              <span class="k">When</span><span>${fmtDateTime(t.txn_ts)}</span>
+              <span class="k">Raw merchant</span><span class="ellipsis">${esc(t.merchant_raw || '—')}</span>
+              <span class="k">Channel</span><span>${esc(t.channel || '—')}</span>
+              <span class="k">Source</span><span>${esc(t.source || '—')}</span>
+              ${t.note ? `<span class="k">Note</span><span>${esc(t.note)}</span>` : ''}
+            </div>
+            <label class="field"><span>Category</span><select data-txn-category="${esc(t.txn_id)}">${cats}</select></label>
+            <div class="btns">
+              ${status !== 'confirmed' ? `<button class="btn sm primary" data-action="status" data-id="${esc(t.txn_id)}" data-status="confirmed">Mark confirmed</button>` : ''}
+              ${status !== 'declined' ? `<button class="btn sm" data-action="status" data-id="${esc(t.txn_id)}" data-status="declined">Mark declined</button>` : ''}
+            </div>
+          </div>`
+        : ''
+    }
+  </div>`;
+}
+
+function viewActivity() {
+  const f = app.filter;
+  const rows = activityRows();
+  const sum = L.summarize(rows);
+  const groups = L.groupByDay(rows.slice(0, app.activityLimit));
+  const cards = app.rules.accounts.map((a) => `<option value="${a.id}" ${f.accountId === a.id ? 'selected' : ''}>${esc(a.short)} ••${esc(a.last4[0])}</option>`).join('');
+  const cats = app.rules.categories.map((c) => `<option value="${c}" ${f.category === c ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
+  const chip = (key, val, label) => `<button class="chip ${f[key] === val ? 'on' : ''}" data-action="filter" data-key="${key}" data-val="${val}">${label}</button>`;
+  const anyFilter = f.q || f.accountId || f.category || f.status !== 'all' || f.range !== '90d';
+  return `
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" data-input="q" value="${esc(f.q)}" placeholder="Search merchant, card, note, or >500" aria-label="Search transactions" autocomplete="off">
+    </div>
+    <div class="filters">
+      <div class="chips">${L.RANGES.map(([v, l]) => chip('range', v, l)).join('')}</div>
+      <div class="chips">${chip('status', 'all', 'Any status')}${chip('status', 'confirmed', 'Confirmed')}${chip('status', 'pending', 'Pending')}${chip('status', 'declined', 'Declined')}</div>
+      <div class="row" style="gap:8px">
+        <select data-filter="accountId" aria-label="Card"><option value="">All cards</option>${cards}</select>
+        <select data-filter="category" aria-label="Category"><option value="">All categories</option>${cats}</select>
+        <select data-filter="sort" aria-label="Sort" style="max-width:118px">
+          ${[['new', 'Newest'], ['old', 'Oldest'], ['high', 'Largest'], ['low', 'Smallest']].map(([v, l]) => `<option value="${v}" ${f.sort === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="card summary">
+      <div><div class="small muted">Spent</div><div class="big num">${money(sum.spendPaise)}</div></div>
+      <div><div class="small muted">Refunds</div><div class="big num">${money(sum.refundPaise)}</div></div>
+      <div><div class="small muted">Transactions</div><div class="big num">${sum.count}</div></div>
+      <div class="summary-actions">
+        <button class="btn sm" data-action="export-csv" ${rows.length ? '' : 'disabled'}>Export CSV</button>
+        ${anyFilter ? '<button class="btn sm ghost" data-action="filter-reset">Clear filters</button>' : ''}
+      </div>
+    </div>
+
+    ${
+      groups.length
+        ? groups
+            .map(
+              (g) => `<h2 class="day"><span>${fmtYmd(g.day)}</span><span class="num">${money(g.totalPaise)}</span></h2>
+              <div class="card txns">${g.rows.map(txnRow).join('')}</div>`,
+            )
+            .join('')
+        : '<p class="empty">No transactions match.</p>'
+    }
+    ${rows.length > app.activityLimit ? `<button class="btn block" style="margin-top:12px" data-action="more">Show more (${rows.length - app.activityLimit} left)</button>` : ''}`;
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+const stamp = () => L.istYmd(Date.now());
+
+function exportCsv(rows) {
+  download(`cardbrain-${stamp()}.csv`, '﻿' + L.toCsv(rows, app.rules), 'text/csv;charset=utf-8');
+  toast(`Exported ${rows.length} transactions`);
+}
+
+function exportBackup() {
+  const settings = {
+    config: localConfig(),
+    theme: localStorage.getItem('cb.theme'),
+    paid: JSON.parse(localStorage.getItem(LS.paid) || '[]'),
+    demo: isDemo(),
+  };
+  const b = L.makeBackup({ state: app.state, queue: app.queue, settings }, Date.now());
+  download(`cardbrain-backup-${stamp()}.json`, JSON.stringify(b), 'application/json');
+  toast('Backup downloaded (no URL or token inside)');
+}
+
+async function restoreBackup(file) {
+  try {
+    const b = L.parseBackup(await file.text());
+    if (!confirm(`Restore ${b.state.txns.length} transactions from ${fmtDateTime(b.exportedAt)}? This replaces the copy on this device. Your Google Sheet is not changed.`)) return;
+    localStorage.setItem(LS.demo, b.settings?.demo ? '1' : '0');
+    app.state = b.state;
+    app.queue = b.queue || [];
+    if (b.settings?.config) localStorage.setItem(LS.config, JSON.stringify(b.settings.config));
+    if (b.settings?.paid) localStorage.setItem(LS.paid, JSON.stringify(b.settings.paid));
+    if (b.settings?.theme) window.cbTheme?.set(b.settings.theme);
+    await saveState();
+    await saveQueue();
+    toast('Backup restored');
+    render();
+    sync();
+  } catch (e) {
+    toast(`Restore failed: ${e.message}`);
+  }
+}
+
 function statementLine(a) {
   const s = a.statement;
   if (!s) return '';
@@ -673,7 +957,7 @@ function viewVault() {
   const v = E.vaultSummary(engineState(), app.rules, opts());
   const shownPools = new Set();
   return (
-    `<h2>Cards (${app.rules.accounts.reduce((n, a) => n + a.last4.length, 0)} physical · ${app.rules.accounts.length} accounts) · total limit ${money(app.rules.totalCreditLimitPaise)}</h2>` +
+    `<h2>Cards (${app.rules.accounts.reduce((n, a) => n + a.last4.length, 0)} physical · ${app.rules.accounts.length} accounts) · total limit ${money(app.rules.totalCreditLimitPaise)}</h2><div class="vault-grid">` +
     v
       .map((a) => {
         const poolNote = a.limitPool && shownPools.has(a.limitPool) ? ' (shared)' : '';
@@ -714,7 +998,8 @@ function viewVault() {
           </div>
         </div>`;
       })
-      .join('')
+      .join('') +
+    '</div>'
   );
 }
 
@@ -740,7 +1025,7 @@ function viewSettings() {
     ['gold', 'Gold'],
     ['frost', 'Frost'],
   ];
-  return `
+  return `<div class="cols settings-cols"><section>
     <h2>Appearance</h2>
     <div class="card">
       <div class="swatches" role="radiogroup" aria-label="Theme">
@@ -754,6 +1039,22 @@ function viewSettings() {
       <div class="small muted" style="margin-top:10px">Auto follows your phone: Noir in dark mode, Frost in light mode.</div>
     </div>
 
+    <h2>Privacy &amp; security</h2>
+    <div class="card">
+      <div class="switch"><div><div>Hide amounts</div><div class="small muted">Blurs every amount and card number. Also on the eye button at the top.</div></div><input type="checkbox" data-action="privacy" ${isPrivate() ? 'checked' : ''}></div>
+      ${securityBlock()}
+    </div>
+
+    <h2>Your data</h2>
+    <div class="card stack">
+      <div class="btns" style="margin-top:0">
+        <button class="btn" data-action="export-all">Export all (CSV)</button>
+        <button class="btn" data-action="backup">Download backup</button>
+      </div>
+      <label class="btn block ghost file-btn">Restore from backup…<input type="file" accept="application/json,.json" data-input="restore" hidden></label>
+      <div class="small muted">CSV opens in Excel or Google Sheets. The backup is a JSON copy of this device's data and settings. It never includes your /exec URL or token.</div>
+    </div>
+    </section><section>
     <h2>Backend</h2>
     <form class="card stack" data-form="backend" autocomplete="off">
       <label class="field"><span>Apps Script /exec URL</span><input type="url" name="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(url)}"></label>
@@ -785,7 +1086,8 @@ function viewSettings() {
     <h2>About</h2>
     <div class="card small muted">Rulebook ${esc(app.rules.version)} · ${app.state.txns.length} transactions on this device · ${app.queue.length} queued${app.state.serverTime ? ` · server ${fmtDateTime(app.state.serverTime)}` : ''}
       <div style="margin-top:8px"><button class="btn sm ghost" data-action="wipe">Clear data on this device</button></div>
-    </div>`;
+    </div>
+    </section></div>`;
 }
 
 // ------------------------------------------------------------------ events
@@ -864,6 +1166,82 @@ document.addEventListener('click', async (ev) => {
       window.cbTheme?.set(el.dataset.pick);
       render();
       break;
+    // ---- lock screen
+    case 'lock-key':
+      await lockKey(el.dataset.key);
+      break;
+    case 'lock-bio':
+      if (await Lock.unlockWithBiometric()) unlock();
+      else {
+        app.lockMsg = 'Fingerprint not recognised. Use your PIN.';
+        render();
+      }
+      break;
+    case 'lock-forgot':
+      if (!confirm('Forgot your PIN? The only way back in is to clear CardBrain data on this device (your Google Sheet is not touched). You can then sync everything again. Clear now?')) return;
+      await wipeDevice();
+      break;
+    // ---- privacy & security
+    case 'privacy':
+      localStorage.setItem(PRIVACY_KEY, isPrivate() ? '0' : '1');
+      render();
+      break;
+    case 'pin-new':
+      app.pinSetup = { step: 'new' };
+      app.lockMsg = '';
+      render();
+      break;
+    case 'pin-remove':
+      app.pinSetup = { step: 'remove' };
+      app.lockMsg = '';
+      render();
+      break;
+    case 'pin-cancel':
+      app.pinSetup = null;
+      app.lockMsg = '';
+      render();
+      break;
+    case 'bio-toggle':
+      try {
+        if (el.checked) {
+          await Lock.enrollBiometric();
+          toast('Fingerprint unlock is on');
+        } else {
+          Lock.disableBiometric();
+          toast('Fingerprint unlock is off');
+        }
+      } catch (e) {
+        toast(`Couldn't set up fingerprint: ${e.message}`);
+      }
+      render();
+      break;
+    // ---- activity
+    case 'filter':
+      app.filter[el.dataset.key] = el.dataset.val;
+      app.activityLimit = 150;
+      render();
+      break;
+    case 'filter-reset':
+      app.filter = { q: '', accountId: '', category: '', status: 'all', range: '90d', sort: 'new' };
+      render();
+      break;
+    case 'more':
+      app.activityLimit += 150;
+      render();
+      break;
+    case 'txn-open':
+      app.openTxn = app.openTxn === el.dataset.id ? null : el.dataset.id;
+      render();
+      break;
+    case 'export-csv':
+      exportCsv(activityRows());
+      break;
+    case 'export-all':
+      exportCsv(L.filterTxns(app.state.txns, app.rules, { range: 'all', sort: 'old' }, new Date()));
+      break;
+    case 'backup':
+      exportBackup();
+      break;
     case 'mark-paid': {
       const set = paidSet();
       set.add(el.dataset.key);
@@ -904,19 +1282,37 @@ document.addEventListener('click', async (ev) => {
     }
     case 'wipe':
       if (!confirm('Clear transactions, queue and settings stored on this device? Your Google Sheet is not touched.')) return;
-      await idb.del('state:live');
-      await idb.del('state:demo');
-      await idb.del('queue');
-      Object.values(LS).forEach((k) => localStorage.removeItem(k));
-      location.reload();
+      await wipeDevice();
       break;
   }
 });
+
+async function wipeDevice() {
+  await idb.del('state:live');
+  await idb.del('state:demo');
+  await idb.del('queue');
+  Object.values(LS).forEach((k) => localStorage.removeItem(k));
+  ['cb.lock', PRIVACY_KEY, 'cb.prompted'].forEach((k) => localStorage.removeItem(k));
+  location.reload();
+}
 
 document.addEventListener('input', (ev) => {
   const el = ev.target.closest('[data-input]');
   if (!el || !app.wizard) return;
   const k = el.dataset.input;
+  if (k === 'q') {
+    app.filter.q = el.value;
+    app.activityLimit = 150;
+    clearTimeout(document._searching);
+    document._searching = setTimeout(() => {
+      const pos = el.selectionStart;
+      render();
+      const again = document.querySelector('[data-input="q"]');
+      again?.focus();
+      again?.setSelectionRange(pos, pos);
+    }, 250);
+    return;
+  }
   if (k === 'merchant') {
     app.wizard.merchant = el.value;
     app.wizard.tileId = null;
@@ -933,9 +1329,27 @@ document.addEventListener('input', (ev) => {
   }
 });
 
-document.addEventListener('change', (ev) => {
+document.addEventListener('change', async (ev) => {
+  const f = ev.target.closest('[data-filter]');
+  if (f) {
+    app.filter[f.dataset.filter] = f.value;
+    app.activityLimit = 150;
+    return render();
+  }
+  const tc = ev.target.closest('[data-txn-category]');
+  if (tc) return updateTxn(tc.dataset.txnCategory, { category: tc.value }, 'Category updated');
   const el = ev.target.closest('[data-input]');
   if (!el || !app.wizard) return;
+  if (el.dataset.input === 'restore') {
+    if (el.files?.[0]) await restoreBackup(el.files[0]);
+    el.value = '';
+    return;
+  }
+  if (el.dataset.input === 'relock') {
+    Lock.setRelockAfter(Number(el.value));
+    toast('Saved');
+    return;
+  }
   if (el.dataset.input === 'category') {
     app.wizard.category = el.value;
     render();
@@ -950,14 +1364,21 @@ document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (form.dataset.form === 'backend') await saveSettingsFromForm(form);
   if (form.dataset.form === 'config') saveConfigFromForm(form);
+  if (form.dataset.form === 'pin') await submitPin(form);
 });
 
 window.addEventListener('online', () => sync());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    render();
-    sync();
+  if (document.visibilityState === 'hidden') {
+    app.hiddenAt = Date.now();
+    return;
   }
+  if (!app.locked && app.hiddenAt && Lock.shouldRelock(Date.now() - app.hiddenAt)) {
+    app.locked = true;
+    app.pinEntry = '';
+  }
+  render();
+  if (!app.locked) sync();
 });
 setInterval(() => {
   if (document.visibilityState === 'visible') sync();
