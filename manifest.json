@@ -1,0 +1,26 @@
+{
+  "name": "CardBrain",
+  "short_name": "CardBrain",
+  "description": "Pick the best card for every spend and keep a live ledger from bank alerts.",
+  "id": "./",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0b",
+  "theme_color": "#0b0b0b",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Spend",
+      "short_name": "Spend",
+      "description": "Find the best card for a payment",
+      "url": "./?tab=spend",
+      "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

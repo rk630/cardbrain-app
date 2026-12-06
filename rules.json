@@ -1,0 +1,940 @@
+{
+  "version": "2026-12-06",
+  "notes": [
+    "Public build: card names, numbers, expiry dates, limits and statement days are placeholders.",
+    "The real values load from your private backend after you enter its token."
+  ],
+  "haircuts": {
+    "real": 1,
+    "apay_wallet": 1,
+    "millennia_cp": 0.98,
+    "sbi_rp": 0.95,
+    "icici_rp": 0.8,
+    "axis_edge": 0.7,
+    "instant": 1
+  },
+  "currencyLabels": {
+    "real": "Real ₹",
+    "apay_wallet": "APay ₹",
+    "millennia_cp": "CashPoints",
+    "sbi_rp": "SBI RP",
+    "icici_rp": "ICICI RP",
+    "axis_edge": "EDGE RP",
+    "instant": "Instant ₹"
+  },
+  "excludeSets": {
+    "axis_sm": [
+      "fuel",
+      "insurance",
+      "jewellery",
+      "rent",
+      "utilities",
+      "telecom",
+      "education",
+      "wallet",
+      "govt",
+      "gift_card",
+      "transit_tolls"
+    ],
+    "axis_gate": [
+      "insurance",
+      "rent",
+      "fuel",
+      "education",
+      "utilities",
+      "telecom",
+      "wallet",
+      "jewellery",
+      "govt",
+      "gift_card"
+    ],
+    "sbi_cb": [
+      "utilities",
+      "fuel",
+      "rent",
+      "wallet",
+      "education",
+      "insurance",
+      "jewellery",
+      "railways",
+      "transit_tolls",
+      "govt",
+      "gaming",
+      "emi"
+    ]
+  },
+  "categories": [
+    "shopping",
+    "groceries",
+    "dining",
+    "food_delivery",
+    "movies",
+    "travel",
+    "cab",
+    "fuel",
+    "utilities",
+    "telecom",
+    "insurance",
+    "rent",
+    "education",
+    "wallet",
+    "govt",
+    "gift_card",
+    "transit_tolls",
+    "railways",
+    "jewellery",
+    "gaming",
+    "emi",
+    "dept_store",
+    "apparel",
+    "health",
+    "fitness",
+    "entertainment",
+    "card_bill",
+    "other"
+  ],
+  "channels": [
+    "online",
+    "pos",
+    "upi_supermoney",
+    "upi_other",
+    "upi_unknown",
+    "atm"
+  ],
+  "limitPools": {
+    "AXIS": {
+      "label": "AXIS",
+      "limitPaise": 10000000
+    },
+    "SBI": {
+      "label": "SBI",
+      "limitPaise": 10000000
+    },
+    "HDFC_MILL": {
+      "label": "HDFC_MILL",
+      "limitPaise": 10000000
+    },
+    "ICICI_APAY": {
+      "label": "ICICI_APAY",
+      "limitPaise": 10000000
+    },
+    "ICICI_RUBYX": {
+      "label": "ICICI_RUBYX",
+      "limitPaise": 10000000
+    }
+  },
+  "totalCreditLimitPaise": 50000000,
+  "accounts": [
+    {
+      "id": "AXIS_FK",
+      "bank": "AXIS",
+      "type": "credit",
+      "limitPool": "AXIS",
+      "fee": {
+        "annualPaise": 59000,
+        "waiverSpendPaise": 35000000
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "fk_myntra",
+          "label": "Myntra 7.5%",
+          "currency": "real",
+          "rate": 0.075,
+          "merchants": [
+            "Myntra"
+          ],
+          "period": "stmt_quarter",
+          "capPaise": 400000
+        },
+        {
+          "id": "fk_flipkart",
+          "label": "Flipkart 5%",
+          "currency": "real",
+          "rate": 0.05,
+          "merchants": [
+            "Flipkart"
+          ],
+          "period": "stmt_quarter",
+          "capPaise": 400000
+        },
+        {
+          "id": "fk_cleartrip",
+          "label": "Cleartrip 5%",
+          "currency": "real",
+          "rate": 0.05,
+          "merchants": [
+            "Cleartrip"
+          ],
+          "period": "stmt_quarter",
+          "capPaise": 400000
+        },
+        {
+          "id": "fk_partner4",
+          "label": "Partner 4%",
+          "currency": "real",
+          "rate": 0.04,
+          "merchants": [
+            "Swiggy",
+            "Uber",
+            "PVR",
+            "Cult.fit"
+          ]
+        },
+        {
+          "id": "fk_base",
+          "label": "Base 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeSet": "axis_sm"
+        }
+      ],
+      "name": "Axis card A",
+      "short": "Axis card A",
+      "network": "Demo",
+      "last4": [
+        "1001"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "AXIS_SM",
+      "bank": "AXIS",
+      "type": "credit",
+      "limitPool": "AXIS",
+      "fee": {
+        "annualPaise": 0,
+        "waiverSpendPaise": 0
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": false,
+      "upi": true,
+      "unlock": {
+        "floorPaise": 10000,
+        "rate3": 0.03,
+        "rate1": 0.01,
+        "minTxnPaise": 10000
+      },
+      "buckets": [
+        {
+          "id": "sm_3pct",
+          "label": "super.money UPI 3%",
+          "currency": "real",
+          "rate": 0.03,
+          "minTxnPaise": 10000,
+          "channels": [
+            "upi_supermoney",
+            "upi_unknown"
+          ],
+          "excludeSet": "axis_sm",
+          "capRule": {
+            "type": "unlock",
+            "floorPaise": 10000,
+            "ratioOf": "sm_1pct"
+          }
+        },
+        {
+          "id": "sm_1pct",
+          "label": "Other UPI / card 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "minTxnPaise": 10000,
+          "channels": [
+            "upi_other",
+            "pos",
+            "online"
+          ],
+          "excludeSet": "axis_sm"
+        }
+      ],
+      "name": "Axis card B",
+      "short": "Axis card B",
+      "network": "Demo",
+      "last4": [
+        "1002"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "AXIS_PRIV",
+      "bank": "AXIS",
+      "type": "credit",
+      "limitPool": "AXIS",
+      "fee": {
+        "annualPaise": 177000,
+        "waiverSpendPaise": 50000000
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": true,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "priv_base",
+          "label": "10 EDGE / ₹200",
+          "currency": "axis_edge",
+          "stepPaise": 20000,
+          "pointsPerStep": 10,
+          "pointValuePaise": 20,
+          "excludeSet": "axis_gate"
+        }
+      ],
+      "name": "Axis card C",
+      "short": "Axis card C",
+      "network": "Demo",
+      "last4": [
+        "1003"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "SBI_CB",
+      "bank": "SBI",
+      "type": "credit",
+      "limitPool": "SBI",
+      "fee": {
+        "annualPaise": 117900,
+        "waiverSpendPaise": 20000000
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "sbi_cb_online",
+          "label": "Online 5%",
+          "currency": "real",
+          "rate": 0.05,
+          "minTxnPaise": 10000,
+          "channels": [
+            "online"
+          ],
+          "excludeSet": "sbi_cb",
+          "period": "stmt_cycle",
+          "capPaise": 200000,
+          "capGroup": "sbi_cb_total",
+          "displacedRate": 0.015,
+          "scarcity": true
+        },
+        {
+          "id": "sbi_cb_offline",
+          "label": "Offline 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "minTxnPaise": 10000,
+          "channels": [
+            "pos"
+          ],
+          "excludeSet": "sbi_cb",
+          "period": "stmt_cycle",
+          "capPaise": 200000,
+          "capGroup": "sbi_cb_total"
+        }
+      ],
+      "fees": [
+        {
+          "label": "Railways/tolls > ₹30,000",
+          "categories": [
+            "railways",
+            "transit_tolls"
+          ],
+          "minSinglePaise": 3000000,
+          "rate": 0.01
+        },
+        {
+          "label": "Wallet load > ₹1,000",
+          "categories": [
+            "wallet"
+          ],
+          "minSinglePaise": 100000,
+          "rate": 0.01
+        },
+        {
+          "label": "Education via third party",
+          "categories": [
+            "education"
+          ],
+          "rate": 0.01
+        },
+        {
+          "label": "Fuel above ₹50,000/month",
+          "categories": [
+            "fuel"
+          ],
+          "monthlyOverPaise": 5000000,
+          "rate": 0.01
+        }
+      ],
+      "name": "SBI card A",
+      "short": "SBI card A",
+      "network": "Demo",
+      "last4": [
+        "1004"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "SBI_SS",
+      "bank": "SBI",
+      "type": "credit",
+      "limitPool": "SBI",
+      "fee": {
+        "annualPaise": 58900,
+        "waiverSpendPaise": 10000000
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": true,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "ss_10x",
+          "label": "10X: dining/movies/grocery/dept",
+          "currency": "sbi_rp",
+          "stepPaise": 15000,
+          "pointsPerStep": 10,
+          "pointValuePaise": 25,
+          "categories": [
+            "dining",
+            "movies",
+            "groceries",
+            "dept_store"
+          ]
+        },
+        {
+          "id": "ss_base",
+          "label": "1 RP / ₹150",
+          "currency": "sbi_rp",
+          "stepPaise": 15000,
+          "pointsPerStep": 1,
+          "pointValuePaise": 25,
+          "excludeCategories": [
+            "fuel",
+            "rent",
+            "wallet"
+          ]
+        }
+      ],
+      "name": "SBI card B",
+      "short": "SBI card B",
+      "network": "Demo",
+      "last4": [
+        "1005"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "HDFC_MILL",
+      "bank": "HDFC",
+      "type": "credit",
+      "limitPool": "HDFC_MILL",
+      "fee": {
+        "annualPaise": 118000,
+        "waiverSpendPaise": 10000000
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": true,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "mill_5pct",
+          "label": "Partner 5%",
+          "currency": "millennia_cp",
+          "rate": 0.05,
+          "merchants": [
+            "Amazon",
+            "Flipkart",
+            "Myntra",
+            "Swiggy",
+            "Zomato",
+            "Uber",
+            "BookMyShow",
+            "Tata CLiQ",
+            "Cult.fit",
+            "Sony LIV"
+          ],
+          "excludeCategories": [
+            "utilities",
+            "rent",
+            "wallet",
+            "gaming",
+            "education",
+            "fuel"
+          ],
+          "period": "cal_month",
+          "capPaise": 100000,
+          "displacedRate": 0.01,
+          "scarcity": true
+        },
+        {
+          "id": "mill_1pct",
+          "label": "Other 1%",
+          "currency": "millennia_cp",
+          "rate": 0.01,
+          "excludeCategories": [
+            "utilities",
+            "rent",
+            "wallet",
+            "gaming",
+            "education",
+            "fuel"
+          ],
+          "period": "cal_month",
+          "capPaise": 100000
+        }
+      ],
+      "fees": [
+        {
+          "label": "1% + GST on utilities/rent/wallet/gaming/education",
+          "categories": [
+            "utilities",
+            "rent",
+            "wallet",
+            "gaming",
+            "education"
+          ],
+          "rate": 0.0118
+        },
+        {
+          "label": "Fuel > ₹15,000 single",
+          "categories": [
+            "fuel"
+          ],
+          "minSinglePaise": 1500000,
+          "rate": 0.0118
+        }
+      ],
+      "name": "HDFC card A",
+      "short": "HDFC card A",
+      "network": "Demo",
+      "last4": [
+        "1006"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "ICICI_APAY",
+      "bank": "ICICI",
+      "type": "credit",
+      "limitPool": "ICICI_APAY",
+      "fee": {
+        "annualPaise": 0,
+        "waiverSpendPaise": 0
+      },
+      "forexMarkup": 0.0235,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "apay_amazon",
+          "label": "Amazon 5%",
+          "currency": "apay_wallet",
+          "rate": 0.05,
+          "merchants": [
+            "Amazon"
+          ],
+          "excludeCategories": [
+            "wallet",
+            "gift_card"
+          ]
+        },
+        {
+          "id": "apay_bills",
+          "label": "Bills via Amazon Pay 2%",
+          "currency": "apay_wallet",
+          "rate": 0.02,
+          "categories": [
+            "utilities",
+            "insurance",
+            "telecom"
+          ]
+        },
+        {
+          "id": "apay_base",
+          "label": "Other 1%",
+          "currency": "apay_wallet",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "rent",
+            "wallet",
+            "govt",
+            "emi",
+            "gift_card",
+            "card_bill"
+          ]
+        }
+      ],
+      "name": "ICICI card A",
+      "short": "ICICI card A",
+      "network": "Demo",
+      "last4": [
+        "1007"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "ICICI_RUBYX",
+      "bank": "ICICI",
+      "type": "credit",
+      "limitPool": "ICICI_RUBYX",
+      "fee": {
+        "annualPaise": 0,
+        "waiverSpendPaise": 0
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": true,
+      "upi": true,
+      "buckets": [
+        {
+          "id": "rubyx_bills",
+          "label": "Utilities/insurance 1 RP / ₹100",
+          "currency": "icici_rp",
+          "stepPaise": 10000,
+          "pointsPerStep": 1,
+          "pointValuePaise": 25,
+          "categories": [
+            "utilities",
+            "insurance"
+          ]
+        },
+        {
+          "id": "rubyx_intl",
+          "label": "International 4 RP / ₹100",
+          "currency": "icici_rp",
+          "stepPaise": 10000,
+          "pointsPerStep": 4,
+          "pointValuePaise": 25,
+          "forex": true
+        },
+        {
+          "id": "rubyx_base",
+          "label": "Domestic 2 RP / ₹100",
+          "currency": "icici_rp",
+          "stepPaise": 10000,
+          "pointsPerStep": 2,
+          "pointValuePaise": 25,
+          "excludeCategories": [
+            "fuel",
+            "rent",
+            "wallet",
+            "govt",
+            "emi",
+            "card_bill"
+          ]
+        }
+      ],
+      "name": "ICICI card B",
+      "short": "ICICI card B",
+      "network": "Demo",
+      "last4": [
+        "1008",
+        "1009"
+      ],
+      "aliases": [],
+      "upiLast4": "1009",
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": 15,
+      "dueOffsetDays": 20
+    },
+    {
+      "id": "HDFC_DC",
+      "bank": "HDFC",
+      "type": "debit",
+      "limitPool": null,
+      "fee": {
+        "annualPaise": 0,
+        "waiverSpendPaise": 0,
+        "note": "Savings AMC"
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": false,
+      "upi": false,
+      "excludeChannels": [
+        "atm",
+        "upi_other",
+        "upi_supermoney",
+        "upi_unknown"
+      ],
+      "buckets": [
+        {
+          "id": "dc_bills",
+          "label": "Utilities/telecom 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "categories": [
+            "utilities",
+            "telecom"
+          ],
+          "period": "cal_month",
+          "capPaise": 75000
+        },
+        {
+          "id": "dc_half",
+          "label": "Grocery/dining/apparel 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "categories": [
+            "groceries",
+            "dining",
+            "apparel"
+          ]
+        }
+      ],
+      "name": "HDFC debit B",
+      "short": "HDFC debit B",
+      "network": "Demo",
+      "last4": [
+        "1010"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": null,
+      "dailyLimits": {
+        "atmPaise": 5000000,
+        "posPaise": 10000000
+      }
+    },
+    {
+      "id": "SBI_DC",
+      "bank": "SBI",
+      "type": "debit",
+      "limitPool": null,
+      "fee": {
+        "annualPaise": 0,
+        "waiverSpendPaise": 0,
+        "note": "Savings AMC"
+      },
+      "forexMarkup": 0.0413,
+      "instantSaleEligible": false,
+      "upi": false,
+      "fallbackOnly": true,
+      "buckets": [
+        {
+          "id": "sbi_dc_base",
+          "label": "Rewardz 0.25%",
+          "currency": "real",
+          "rate": 0.0025
+        }
+      ],
+      "name": "SBI debit C",
+      "short": "SBI debit C",
+      "network": "Demo",
+      "last4": [
+        "1011"
+      ],
+      "aliases": [],
+      "expiry": "12/30",
+      "anniversary": "01-01",
+      "stmtDay": null,
+      "dailyLimits": {
+        "atmPaise": 5000000,
+        "posPaise": 10000000
+      }
+    }
+  ],
+  "gates": [
+    {
+      "id": "hdfc_dc_lounge",
+      "accountId": "HDFC_DC",
+      "label": "2 airport lounges (HDFC debit B)",
+      "period": "cal_quarter",
+      "targetPaise": 1000000,
+      "excludeChannels": [
+        "atm",
+        "upi_other",
+        "upi_supermoney",
+        "upi_unknown"
+      ],
+      "excludeCategories": [
+        "wallet",
+        "card_bill"
+      ],
+      "defaultValuePaise": 100000
+    },
+    {
+      "id": "priv_bogo",
+      "accountId": "AXIS_PRIV",
+      "label": "District BOGO eligibility (after 31 Jan 2027)",
+      "period": "prior_3_months",
+      "targetPaise": 2500000,
+      "excludeSet": "axis_gate",
+      "defaultValuePaise": 25000
+    },
+    {
+      "id": "priv_lounge",
+      "accountId": "AXIS_PRIV",
+      "label": "2 airport lounges (Axis card C)",
+      "period": "prior_3_months",
+      "targetPaise": 5000000,
+      "excludeSet": "axis_gate",
+      "defaultValuePaise": 100000
+    },
+    {
+      "id": "rubyx_bms",
+      "accountId": "ICICI_RUBYX",
+      "label": "BookMyShow 25% unlock (ICICI card B)",
+      "period": "quarter_ending_25",
+      "targetPaise": 2500000,
+      "excludeCategories": [
+        "fuel",
+        "rent",
+        "wallet",
+        "govt",
+        "emi",
+        "card_bill"
+      ],
+      "defaultValuePaise": 60000
+    },
+    {
+      "id": "rubyx_lounge",
+      "accountId": "ICICI_RUBYX",
+      "label": "2 airport lounges (ICICI card B)",
+      "period": "quarter_ending_25",
+      "targetPaise": 7500000,
+      "excludeCategories": [
+        "fuel",
+        "rent",
+        "wallet",
+        "govt",
+        "emi",
+        "card_bill"
+      ],
+      "defaultValuePaise": 100000
+    },
+    {
+      "id": "mill_milestone",
+      "accountId": "HDFC_MILL",
+      "label": "₹1,000 voucher / lounge (HDFC card A)",
+      "period": "cal_quarter",
+      "targetPaise": 10000000,
+      "excludeCategories": [
+        "wallet",
+        "rent",
+        "card_bill"
+      ],
+      "defaultValuePaise": 100000
+    }
+  ],
+  "benefits": [
+    {
+      "id": "district_bogo",
+      "accountId": "AXIS_PRIV",
+      "kind": "movie",
+      "ladder": 1,
+      "platform": "District",
+      "label": "District BOGO up to ₹250",
+      "type": "bogo",
+      "maxPaise": 25000,
+      "perMonth": 1,
+      "graceUntil": "2027-01-31",
+      "gate": "priv_bogo",
+      "gateWindow": "prior_3_months"
+    },
+    {
+      "id": "rubyx_bms",
+      "accountId": "ICICI_RUBYX",
+      "kind": "movie",
+      "ladder": 2,
+      "platform": "BookMyShow",
+      "label": "BookMyShow 25% up to ₹150",
+      "type": "pct",
+      "pct": 0.25,
+      "maxPaise": 15000,
+      "perMonth": 2,
+      "gate": "rubyx_bms",
+      "gateWindow": "previous_quarter_ending_25"
+    },
+    {
+      "id": "rubyx_inox",
+      "accountId": "ICICI_RUBYX",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "INOX",
+      "label": "Direct INOX 25% up to ₹150",
+      "type": "pct",
+      "pct": 0.25,
+      "maxPaise": 15000,
+      "perMonth": 2,
+      "validUntil": "2026-12-15"
+    },
+    {
+      "id": "fk_eazydiner",
+      "accountId": "AXIS_FK",
+      "kind": "dining",
+      "merchants": [
+        "EazyDiner"
+      ],
+      "label": "EazyDiner 15% up to ₹500",
+      "type": "pct",
+      "pct": 0.15,
+      "maxPaise": 50000,
+      "minTxnPaise": 250000,
+      "perMonth": 1
+    },
+    {
+      "id": "priv_eazydiner",
+      "accountId": "AXIS_PRIV",
+      "kind": "dining",
+      "merchants": [
+        "EazyDiner"
+      ],
+      "label": "EazyDiner up to ₹800 off",
+      "type": "pct",
+      "pct": 0.25,
+      "maxPaise": 80000,
+      "perMonth": 1,
+      "note": "Spec gives only the ₹800 cap; 25% is an assumption."
+    }
+  ],
+  "info": [
+    {
+      "accountId": "ICICI_RUBYX",
+      "label": "2 railway lounges / quarter (no spend gate)"
+    },
+    {
+      "accountId": "AXIS_PRIV",
+      "label": "Eligible for Axis 10% instant sales"
+    }
+  ],
+  "instantSale": {
+    "rate": 0.1,
+    "defaultCapPaise": 150000,
+    "banks": [
+      "HDFC",
+      "ICICI",
+      "SBI",
+      "AXIS"
+    ]
+  }
+}
