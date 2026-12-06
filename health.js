@@ -1,7 +1,7 @@
 // Post-backfill health check and redaction helpers. Pure functions: callers pass `now`.
 import { accountById, normCategory, toMs, inboxItems } from './engine.js';
 
-export const EXPECTED_BACKEND = '2026-12-06.7';
+export const EXPECTED_BACKEND = '2026-12-06.8';
 const DAY = 86400000;
 const KNOWN_CHANNELS = new Set(['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm']);
 
@@ -30,7 +30,8 @@ export function healthReport(state, rules, { now = Date.now(), connected = true,
   else if (!connected) add('bad', 'Not connected', 'Add the /exec URL and token in Settings.');
   else {
     if (!state?.serverTime) add('warn', 'No sync yet', 'Tap Force sync now.');
-    if (!state?.profile) add('bad', 'Card details not loaded', 'The backend is an older Code.gs. Paste the latest Code.gs into Apps Script and deploy a new version.');
+    if (!state?.profile) add('bad', 'Card details not loaded', 'The backend is an older Code.gs. Wait for the automatic backend update, then tap Force sync now.');
+    else if (!Object.keys(state.profile.accounts || {}).length) add('bad', 'No cards added yet', 'Settings → My cards → add each card, then tap Backfill 120 days.');
     else add('ok', 'Card details loaded from your backend');
     if (state?.serverTime && state?.backendVersion !== EXPECTED_BACKEND)
       add('warn', 'Backend is out of date', `Backend ${state?.backendVersion || 'unknown'}; this app expects ${EXPECTED_BACKEND}. Paste the latest Code.gs and deploy a new version.`);

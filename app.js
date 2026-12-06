@@ -280,6 +280,7 @@ function mergeState(j) {
     serverTime: j.serverTime,
     schemaVersion: j.schemaVersion,
     profile: j.profile || s.profile || null,
+    profileSource: j.profileSource || s.profileSource || null,
     backendVersion: j.backendVersion || null,
   });
 }
@@ -612,13 +613,22 @@ function connectBanner() {
   </div>`;
 }
 
+/** A user whose cards live in their own Sheet and who has not added any yet. */
+function noCardsBanner() {
+  if (isDemo() || !isConfigured() || app.rules.accounts.length) return '';
+  return `<div class="card banner stack">
+    <div><strong>Add your cards.</strong> <span class="muted">CardBrain needs each card's type, last 4 digits and statement day to read your alerts and pick the best card.</span></div>
+    <div class="btns"><button class="btn primary" data-action="tab" data-tab="settings">Open Settings → My cards</button></div>
+  </div>`;
+}
+
 function viewNow() {
   const st = engineState();
   const o = opts();
   const cards = E.nowCards(st, app.rules, o);
   const sm = E.axisSmState(st, app.rules, o);
   const gates = E.gatesStatus(st, app.rules, o);
-  const floor = sm.floorSpendPaise;
+  const floor = sm?.floorSpendPaise ?? 0;
   const tiles = cards
     .map(({ tile, result }) => {
       const t = result.top;
@@ -630,8 +640,9 @@ function viewNow() {
       </button>`;
     })
     .join('');
-  const unlockMsg =
-    sm.S > 0 && sm.O < floor
+  const unlockMsg = !sm
+    ? ''
+    : sm.S > 0 && sm.O < floor
       ? `Spend ${money(floor - sm.O)} more via GPay/POS/online to start unlocking ${money(sm.S)} stuck cashback.`
       : sm.S > 0
         ? `Every ₹100 via GPay/POS/online now unlocks ₹1 of the ${money(sm.S)} surplus (2% total).`
@@ -660,7 +671,7 @@ function viewNow() {
   const deltaTxt = snap.prevToDatePaise
     ? `<span class="delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${money(Math.abs(delta))}</span> vs same day last month`
     : 'No spends yet last month to compare';
-  return `${connectBanner()}
+  return `${connectBanner()}${noCardsBanner()}
     <div class="card snapshot">
       <div class="small muted">Spent in ${esc(snap.monthLabel)}</div>
       <div class="snap-big num">${money(snap.monthPaise)}</div>
@@ -681,7 +692,7 @@ function viewNow() {
         : ''
     }
 
-    <div class="cols"><section>
+    ${sm || gates.length ? `<div class="cols">${sm ? `<section>
     <h2>${esc(E.accountById(app.rules, 'AXIS_SM')?.short ?? '')} ••${esc(smLast4())} unlock meter</h2>
     <div class="card stack">
       <div class="row between small"><span class="muted">Other UPI / card spend (O) toward the ₹10,000 floor</span><span class="num">${money(sm.O)} / ${money(floor)}</span></div>
@@ -694,8 +705,7 @@ function viewNow() {
       </div>
       <div class="small muted">${esc(unlockMsg)} Cycle ends ${fmtDate(new Date(sm.end.getTime() - 1).toISOString())}.</div>
     </div>
-
-    </section><section>
+    </section>` : ''}${gates.length ? `<section>
     <h2>Gates</h2>
     <div class="card stack">
       ${gates
@@ -708,7 +718,7 @@ function viewNow() {
         )
         .join('')}
     </div>
-    </section></div>`;
+    </section>` : ''}</div>` : ''}`;
 }
 
 function pickPrimary(p, spend) {
@@ -1242,12 +1252,12 @@ function viewVault() {
         return `<div class="card vault-card">
           <div class="cardface" data-bank="${esc(a.bank)}">
             <div class="cf-top">
-              <div><div class="cf-name">${esc(a.name)}</div><div class="cf-sub">${esc(a.network)} · ${a.type === 'debit' ? 'Debit' : 'Credit'}</div></div>
+              <div><div class="cf-name">${esc(a.name)}</div><div class="cf-sub">${a.network ? `${esc(a.network)} · ` : ''}${a.type === 'debit' ? 'Debit' : 'Credit'}</div></div>
               <span class="emv" aria-hidden="true"></span>
             </div>
             <div class="cf-bottom">
               <span class="cf-num">•••• ${esc(a.last4[0])}</span>
-              <span class="cf-sub">VALID THRU <strong>${esc(a.expiry)}</strong></span>
+              ${a.expiry ? `<span class="cf-sub">VALID THRU <strong>${esc(a.expiry)}</strong></span>` : ''}
             </div>
           </div>
           <div class="details stack">
@@ -1277,6 +1287,77 @@ function viewVault() {
       .join('') +
     '</div>'
   );
+}
+
+/** Settings > My cards: only for backends whose cards are saved in their own Sheet (not the owner's code). */
+function myCardsBlock() {
+  if (isDemo() || !isConfigured() || app.state.profileSource !== 'sheet') return '';
+  const profile = app.state.profile || { accounts: {} };
+  const catalog = app.baseRules.accounts;
+  const mine = Object.entries(profile.accounts || {});
+  const editing = app.cardEdit && profile.accounts?.[app.cardEdit] ? app.cardEdit : null;
+  const cur = editing ? profile.accounts[editing] : {};
+  const typeLabel = (a) => `${a.name} · ${a.type === 'debit' ? 'debit' : 'credit'} — ${a.buckets.slice(0, 3).map((b) => b.label).join(', ')}`;
+  const options = catalog
+    .filter((a) => a.id === editing || !profile.accounts?.[a.id])
+    .map((a) => `<option value="${esc(a.id)}" ${a.id === editing ? 'selected' : ''}>${esc(typeLabel(a))}</option>`)
+    .join('');
+  const list = mine.length
+    ? mine
+        .map(
+          ([id, a]) => `<div class="list-item"><div class="grow"><strong>${esc(a.name)}</strong> <span class="last4 muted small">••${esc((a.last4 || []).join(', ••'))}</span>
+            <div class="small muted">${a.stmtDay ? `Statement on the ${ordinal(a.stmtDay)} · pay within ${a.dueOffsetDays ?? 20} days` : 'Debit card'}${a.limitPaise ? ` · limit ${money(a.limitPaise)}` : ''}</div></div>
+            <button class="btn sm" data-action="card-edit" data-id="${esc(id)}">Edit</button>
+            <button class="btn sm ghost" data-action="card-remove" data-id="${esc(id)}">Remove</button></div>`,
+        )
+        .join('')
+    : '<div class="small muted">No cards yet. Add each credit or debit card whose alerts come to your Gmail.</div>';
+  return `<h2>My cards</h2>
+    <div class="card stack">${list}</div>
+    <form class="card stack" data-form="card" autocomplete="off">
+      <div><strong>${editing ? `Edit ${esc(cur.name)}` : 'Add a card'}</strong></div>
+      <label class="field"><span>Card type (pick the one whose rewards match your card)</span><select name="id" ${editing ? 'disabled' : ''}>${options || '<option value="">All card types added</option>'}</select></label>
+      <label class="field"><span>Your name for it</span><input name="name" maxlength="40" placeholder="e.g. My shopping card" value="${esc(cur.name || '')}"></label>
+      <label class="field"><span>Last 4 digits (add-on cards: separate with commas)</span><input name="last4" inputmode="numeric" placeholder="1234" value="${esc((cur.last4 || []).join(', '))}"></label>
+      <div class="row" style="gap:8px">
+        <label class="field grow"><span>Statement day (credit)</span><input name="stmtDay" type="number" inputmode="numeric" min="1" max="31" placeholder="e.g. 15" value="${esc(cur.stmtDay ?? '')}"></label>
+        <label class="field grow"><span>Days to pay after it</span><input name="dueOffsetDays" type="number" inputmode="numeric" min="0" max="60" placeholder="20" value="${esc(cur.dueOffsetDays ?? '')}"></label>
+      </div>
+      <div class="row" style="gap:8px">
+        <label class="field grow"><span>Credit limit ₹ (optional)</span><input name="limitRupees" inputmode="numeric" placeholder="1,00,000" value="${cur.limitPaise != null ? esc(String(cur.limitPaise / 100)) : ''}"></label>
+        <label class="field grow"><span>Expiry MM/YY (optional)</span><input name="expiry" placeholder="08/29" maxlength="5" value="${esc(cur.expiry || '')}"></label>
+      </div>
+      <div class="small muted">Saved in your own Google Sheet. Your card type missing? Ask the person who set up CardBrain for you to add it.</div>
+      <div class="btns" style="margin-top:0"><button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add card'}</button>${editing ? '<button class="btn ghost" type="button" data-action="card-cancel">Cancel</button>' : ''}</div>
+    </form>`;
+}
+
+async function saveProfile(profile, msg) {
+  if (!navigator.onLine) return toast('You are offline. Try again when connected.');
+  try {
+    const j = await api('profile', { profile });
+    app.state.profile = j.profile;
+    app.state.profileSource = 'sheet';
+    app.cardEdit = null;
+    refreshRules();
+    await saveState();
+    toast(msg);
+    render();
+    sync({ full: true });
+  } catch (e) {
+    toast(e.message === 'unknown_action' ? 'Your backend is updating. Try again in a few minutes.' : `Not saved: ${e.message}`);
+  }
+}
+
+async function submitCard(form) {
+  const f = Object.fromEntries(new FormData(form));
+  const id = app.cardEdit || f.id;
+  try {
+    const profile = E.profileWithCard(app.state.profile || { accounts: {} }, app.baseRules, { ...f, id });
+    await saveProfile(profile, app.cardEdit ? 'Card updated' : 'Card added. Run Backfill 120 days to read its past alerts.');
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function viewSettings() {
@@ -1331,6 +1412,7 @@ function viewSettings() {
       <label class="btn block ghost file-btn">Restore from backup…<input type="file" accept="application/json,.json" data-input="restore" hidden></label>
       <div class="small muted">CSV opens in Excel or Google Sheets. The backup is a JSON copy of this device's data and settings. It never includes your /exec URL or token.</div>
     </div>
+    ${myCardsBlock()}
     </section><section>
     <h2>Backend</h2>
     <form class="card stack" data-form="backend" autocomplete="off">
@@ -1375,6 +1457,21 @@ document.addEventListener('click', async (ev) => {
   const a = el.dataset.action;
   const w = app.wizard;
   switch (a) {
+    case 'card-edit':
+      app.cardEdit = el.dataset.id;
+      render();
+      document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      break;
+    case 'card-cancel':
+      app.cardEdit = null;
+      render();
+      break;
+    case 'card-remove': {
+      const c = app.state.profile?.accounts?.[el.dataset.id];
+      if (!c || !confirm(`Remove ${c.name}? Its past transactions stay in your Sheet.`)) break;
+      await saveProfile(E.profileWithoutCard(app.state.profile, app.baseRules, el.dataset.id), 'Card removed');
+      break;
+    }
     case 'tab':
       app.tab = el.dataset.tab;
       window.scrollTo(0, 0);
@@ -1730,6 +1827,7 @@ document.addEventListener('submit', async (ev) => {
   if (form.dataset.form === 'backend') await saveSettingsFromForm(form);
   if (form.dataset.form === 'config') saveConfigFromForm(form);
   if (form.dataset.form === 'pin') await submitPin(form);
+  if (form.dataset.form === 'card') await submitCard(form);
 });
 
 window.addEventListener('online', () => sync());

@@ -426,43 +426,138 @@ export function capStatus(state, rules, accountId, bucketId, opts = {}) {
 /** Per-account fields that identify the owner's cards. The public build replaces them with placeholders. */
 export const PROFILE_FIELDS = ['name', 'short', 'network', 'last4', 'aliases', 'upiLast4', 'expiry', 'anniversary', 'stmtDay', 'dueOffsetDays', 'firstStatementPending', 'dailyLimits'];
 
-/** Extract the personal profile from a full rulebook. */
+/** Extract the personal profile from a full rulebook (catalog-only card types are not the owner's cards). */
 export function profileFromRules(rules) {
+  const own = rules.accounts.filter((a) => !a.catalog);
+  const ownIds = new Set(own.map((a) => a.id));
   const accounts = {};
-  for (const a of rules.accounts) {
+  for (const a of own) {
     const p = {};
     for (const f of PROFILE_FIELDS) if (a[f] !== undefined) p[f] = a[f];
     accounts[a.id] = p;
   }
-  const limitPools = {};
-  for (const [id, pool] of Object.entries(rules.limitPools || {})) limitPools[id] = pool.limitPaise;
-  const poolLabels = Object.fromEntries(Object.entries(rules.limitPools || {}).map(([id, pool]) => [id, pool.label]));
-  const gateLabels = Object.fromEntries((rules.gates || []).map((g) => [g.id, g.label]));
+  const usedPools = new Set(own.map((a) => a.limitPool).filter(Boolean));
+  const pools = Object.entries(rules.limitPools || {}).filter(([id]) => usedPools.has(id));
+  const limitPools = Object.fromEntries(pools.map(([id, pool]) => [id, pool.limitPaise]));
+  const poolLabels = Object.fromEntries(pools.map(([id, pool]) => [id, pool.label]));
+  const gateLabels = Object.fromEntries((rules.gates || []).filter((g) => ownIds.has(g.accountId)).map((g) => [g.id, g.label]));
   return { totalCreditLimitPaise: rules.totalCreditLimitPaise, limitPools, poolLabels, gateLabels, accounts };
 }
 
-/** Overlay a personal profile (from the private backend) on a rulebook. Returns a new rulebook. */
+/** Keep only the given accounts, with the gates, benefits and limit pools that belong to them. */
+function keepAccounts(rules, accounts) {
+  const ids = new Set(accounts.map((a) => a.id));
+  const pools = new Set(accounts.map((a) => a.limitPool).filter(Boolean));
+  return {
+    ...rules,
+    accounts,
+    gates: (rules.gates || []).filter((g) => !g.accountId || ids.has(g.accountId)),
+    benefits: (rules.benefits || []).filter((b) => !b.accountId || ids.has(b.accountId)),
+    limitPools: Object.fromEntries(Object.entries(rules.limitPools || {}).filter(([id]) => pools.has(id))),
+  };
+}
+
+/**
+ * Overlay a personal profile (from the private backend) on a rulebook. Returns a new rulebook.
+ * The rulebook is a catalog of card types; only the cards in the profile are kept, so every user
+ * (the owner, or a friend with her own backend) sees and is scored on just their own cards.
+ * With no profile (demo / not connected), catalog-only card types are hidden.
+ */
 export function applyProfile(rules, profile) {
-  if (!profile || !profile.accounts) return rules;
-  const accounts = rules.accounts.map((a) => {
-    const p = profile.accounts[a.id];
-    if (!p) return a;
-    const merged = { ...a };
-    for (const f of PROFILE_FIELDS) {
-      if (f in p) merged[f] = p[f];
-      else delete merged[f];
-    }
-    return merged;
-  });
+  if (!profile || !profile.accounts) return keepAccounts(rules, rules.accounts.filter((a) => !a.catalog));
+  const baseName = Object.fromEntries(rules.accounts.map((a) => [a.id, a.name]));
+  const accounts = rules.accounts
+    .filter((a) => profile.accounts[a.id])
+    .map((a) => {
+      const p = profile.accounts[a.id];
+      const merged = { ...a };
+      for (const f of PROFILE_FIELDS) {
+        if (f in p) merged[f] = p[f];
+        else delete merged[f];
+      }
+      if (!merged.name) merged.name = a.name;
+      if (!merged.short) merged.short = merged.name;
+      if (!Array.isArray(merged.last4)) merged.last4 = [];
+      if (!Array.isArray(merged.aliases)) merged.aliases = [];
+      return merged;
+    });
+  const kept = keepAccounts(rules, accounts);
   const limitPools = {};
-  for (const [id, pool] of Object.entries(rules.limitPools || {})) {
+  for (const [id, pool] of Object.entries(kept.limitPools)) {
     const p = { ...pool };
-    if (profile.limitPools && id in profile.limitPools) p.limitPaise = profile.limitPools[id];
+    // A limit the user has not entered is unknown (null), never the public placeholder.
+    if (profile.limitPools) p.limitPaise = id in profile.limitPools ? profile.limitPools[id] : null;
     if (profile.poolLabels?.[id]) p.label = profile.poolLabels[id];
     limitPools[id] = p;
   }
-  const gates = (rules.gates || []).map((g) => (profile.gateLabels?.[g.id] ? { ...g, label: profile.gateLabels[g.id] } : g));
-  return { ...rules, accounts, limitPools, gates, totalCreditLimitPaise: profile.totalCreditLimitPaise ?? rules.totalCreditLimitPaise };
+  const nameOf = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
+  const gates = kept.gates.map((g) => {
+    if (profile.gateLabels?.[g.id]) return { ...g, label: profile.gateLabels[g.id] };
+    const from = baseName[g.accountId];
+    const to = nameOf[g.accountId];
+    return from && to && from !== to && g.label ? { ...g, label: g.label.split(from).join(to) } : g;
+  });
+  const total = profile.totalCreditLimitPaise ?? Object.values(limitPools).reduce((s, p) => s + (Number(p.limitPaise) || 0), 0);
+  return { ...kept, limitPools, gates, totalCreditLimitPaise: total };
+}
+
+/**
+ * Settings > My cards (users whose cards live in their own Sheet). Adds or replaces one card in a profile.
+ * card: { id (card type from the rulebook), name, last4 ("1234" or "1234, 5678"), stmtDay, dueOffsetDays,
+ *         limitRupees, expiry ("MM/YY", optional) }. Throws an Error with a plain-language message.
+ */
+export function profileWithCard(profile, catalog, card) {
+  const type = (catalog.accounts || []).find((a) => a.id === card.id);
+  if (!type) throw new Error('Pick a card type');
+  const last4 = String(card.last4 || '').split(/[\s,]+/).filter(Boolean);
+  if (!last4.length || last4.some((l) => !/^\d{4}$/.test(l))) throw new Error('Last 4 digits: four numbers (separate add-on cards with commas)');
+  const name = String(card.name || '').trim().slice(0, 40);
+  if (!name) throw new Error('Give the card a name');
+  const out = { bank: type.bank, name, short: name.slice(0, 24), last4, aliases: [] };
+  const expiry = String(card.expiry || '').trim();
+  if (expiry) {
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) throw new Error('Expiry: MM/YY, e.g. 08/29');
+    out.expiry = expiry;
+    out.anniversary = `${expiry.slice(0, 2)}-01`;
+  }
+  if (type.type === 'credit') {
+    const d = Number(card.stmtDay);
+    if (!(Number.isInteger(d) && d >= 1 && d <= 31)) throw new Error('Statement day: the day of the month your statement is made (1-31)');
+    out.stmtDay = d;
+    const o = card.dueOffsetDays === '' || card.dueOffsetDays == null ? (type.dueOffsetDays ?? 20) : Number(card.dueOffsetDays);
+    if (!(Number.isInteger(o) && o >= 0 && o <= 60)) throw new Error('Days to pay: 0-60 days after the statement');
+    out.dueOffsetDays = o;
+    const lim = Number(String(card.limitRupees ?? '').replace(/[,\s₹]/g, ''));
+    if (card.limitRupees !== '' && card.limitRupees != null) {
+      if (!(lim >= 0 && lim <= 1e9)) throw new Error('Credit limit: an amount in rupees');
+      out.limitPaise = Math.round(lim * 100);
+    }
+  }
+  const accounts = { ...(profile?.accounts || {}), [type.id]: out };
+  for (const [id, a] of Object.entries(accounts)) {
+    if (id === type.id) continue;
+    const clash = a.bank === out.bank && [...(a.last4 || []), ...(a.aliases || [])].find((l) => last4.includes(l));
+    if (clash) throw new Error(`••${clash} is already on ${a.name}`);
+  }
+  return withPools({ ...(profile || {}), accounts }, catalog);
+}
+
+/** Remove one card from a profile. */
+export function profileWithoutCard(profile, catalog, id) {
+  const accounts = { ...(profile?.accounts || {}) };
+  delete accounts[id];
+  return withPools({ ...(profile || {}), accounts }, catalog);
+}
+
+/** Limit pools (cards of one bank that share a limit) follow the limits entered on the cards. */
+function withPools(profile, catalog) {
+  const limitPools = {};
+  for (const [id, a] of Object.entries(profile.accounts)) {
+    const pool = (catalog.accounts || []).find((x) => x.id === id)?.limitPool;
+    if (pool && a.limitPaise != null) limitPools[pool] = a.limitPaise;
+  }
+  const { totalCreditLimitPaise, gateLabels, poolLabels, ...rest } = profile;
+  return { ...rest, limitPools };
 }
 
 // ---------------------------------------------------------------- Axis super.money unlock math
@@ -556,8 +651,9 @@ function scoreAxisSm(ctx, account, spend, r) {
 // ---------------------------------------------------------------- availability, fees, gates, benefits
 
 function expiryEnd(account) {
-  const [mm, yy] = account.expiry.split('/').map(Number);
-  return istDate(2000 + yy, mm + 1, 1).getTime();
+  const m = /^(\d{1,2})\/(\d{2})$/.exec(String(account.expiry || ''));
+  if (!m) return Infinity; // expiry not entered: never treat the card as expired
+  return istDate(2000 + Number(m[2]), Number(m[1]) + 1, 1).getTime();
 }
 
 function availFromCtx(ctx, account) {

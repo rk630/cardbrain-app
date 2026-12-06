@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="robots" content="noindex">
+  <title>Set up CardBrain</title>
+  <link rel="icon" href="icon.svg">
+  <style>
+    :root { color-scheme: dark; --bg: #0b0b0b; --card: #141414; --line: #262626; --text: #f2f2f2; --muted: #a3a3a3; --accent: #7c8cff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+    main { max-width: 680px; margin: 0 auto; padding: 24px 18px 64px; }
+    h1 { font-size: 26px; margin: 8px 0 4px; letter-spacing: -0.01em; }
+    h2 { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 32px 0 10px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+    ol { margin: 0; padding-left: 22px; } li { margin: 8px 0; }
+    .muted { color: var(--muted); } .small { font-size: 14px; }
+    a { color: var(--accent); }
+    .btn { display: inline-block; margin: 6px 0; padding: 12px 18px; border-radius: 14px; background: linear-gradient(135deg, #4f5bff, #22a6c9); color: #fff; text-decoration: none; font-weight: 600; }
+    .warn { border-color: #5a4a1a; background: #1a160b; }
+    b { color: #fff; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Set up CardBrain</h1>
+  <p class="muted">CardBrain reads the alert e-mails your banks send to your Gmail, keeps a ledger in your own Google Sheet, and tells you which card to use for each spend. About 15 minutes, on an Android phone with Chrome.</p>
+
+  <div class="card small">
+    <b>Before you start</b>
+    <ol>
+      <li>Your card alerts come by e-mail to Gmail from <b>Axis, SBI, HDFC or ICICI</b> (other banks are not supported yet).</li>
+      <li>Ask the person who shares CardBrain with you which <b>short name</b> to use (e.g. your first name) and tell them your card types (bank and card name only, never numbers).</li>
+    </ol>
+  </div>
+
+  <h2>Step 1 · Turn on the Apps Script API (1 min)</h2>
+  <div class="card"><ol>
+    <li>Open <a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">script.google.com/home/usersettings</a> and sign in with the <b>Gmail where your bank alerts arrive</b>.</li>
+    <li>Tap <b>Google Apps Script API</b> and switch it <b>On</b>.</li>
+  </ol></div>
+
+  <h2>Step 2 · Let CardBrain install itself (2 min)</h2>
+  <div class="card"><ol>
+    <li>Tap: <br><a class="btn" href="https://accounts.google.com/o/oauth2/v2/auth?client_id=1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com&amp;redirect_uri=http%3A%2F%2Flocalhost%3A8888&amp;response_type=code&amp;scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fscript.projects+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fscript.deployments&amp;access_type=offline&amp;prompt=consent" target="_blank" rel="noopener">Sign in with Google</a></li>
+    <li>Pick the same Gmail. Google shows Apps Script tools asking to <b>create and update Apps Script projects and deployments</b>. Tick every box and tap <b>Continue</b> / <b>Allow</b>.</li>
+    <li>You land on a page that <b>can't be reached</b> (it starts with <b>localhost:8888</b>). That is expected.</li>
+    <li>Tap the address bar, select all, and <b>Copy</b> the whole address.</li>
+    <li><b>Send it straight away, only to the person who shares CardBrain with you</b>, in a private chat. It works once and expires in about 10 minutes. Never post it anywhere else.</li>
+    <li>Wait for them to say <b>done</b>. A project called <b>CardBrain</b> now exists in your Google account.</li>
+  </ol></div>
+
+  <h2>Step 3 · Let it read your bank e-mails (5 min)</h2>
+  <div class="card"><ol>
+    <li>In Chrome tap <b>⋮</b> and tick <b>Desktop site</b>.</li>
+    <li>Open <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a> and tap the <b>CardBrain</b> project.</li>
+    <li>In the bar at the top, pick <b>setupProject</b> from the function menu, then tap <b>Run</b>.</li>
+    <li>Tap <b>Review permissions</b>, pick your Gmail. On "Google hasn't verified this app" tap <b>Advanced</b>, then <b>Go to CardBrain (unsafe)</b>, then <b>Allow</b>. It is your own copy: it reads bank alert e-mails and writes to your own Sheet.</li>
+    <li>Wait for <b>Execution completed</b>. The log says <b>CardBrain setup complete</b>.</li>
+    <li>Tap <b>Deploy</b> → <b>Manage deployments</b> → copy the <b>Web app URL</b> (it ends in <b>/exec</b>). Keep it private.</li>
+    <li>Open <a href="https://docs.google.com/spreadsheets/" target="_blank" rel="noopener">Google Sheets</a> → <b>CardBrain — Live Ledger</b> → <b>Config</b> tab → copy the value next to <b>token</b>. Keep it private.</li>
+    <li>Untick <b>Desktop site</b>.</li>
+  </ol></div>
+
+  <h2>Step 4 · Install the app (5 min)</h2>
+  <div class="card"><ol>
+    <li>Open <a href="./">the CardBrain app</a> in Chrome → <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>). On iPhone: Safari → <b>Share</b> → <b>Add to Home Screen</b>.</li>
+    <li>Open CardBrain → <b>Settings</b> → paste the <b>URL</b> and the <b>token</b> → <b>Save and sync</b>.</li>
+    <li><b>Settings → My cards</b>: add each card. Pick the card type whose rewards match your card, give it a name, then enter the last 4 digits, statement day, days to pay and (optionally) the limit.</li>
+    <li><b>Settings → Backfill 120 days</b>. Wait until it says it's done.</li>
+  </ol>
+  <p class="small muted">That's it. Updates arrive by themselves. When something new is announced, swipe CardBrain away and open it again.</p></div>
+
+  <h2>Your privacy</h2>
+  <div class="card warn small">
+    <ol>
+      <li>Your transactions, Sheet, URL and token stay in your Google account and on your phone. Never share the URL or token.</li>
+      <li>The person who shares CardBrain with you can <b>update the CardBrain code</b> in your account (that is how fixes reach you), and that code can read your e-mail. Only do Step 2 if you trust them.</li>
+      <li>To stop at any time: <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a> → remove the Apps Script tools access and <b>CardBrain</b>, then delete the CardBrain project and Sheet.</li>
+    </ol>
+  </div>
+</main>
+</body>
+</html>
