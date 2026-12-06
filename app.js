@@ -706,6 +706,7 @@ function unparsedList() {
   if (!list.length) return '';
   return `<div class="card" style="margin-bottom:12px">
     ${list
+      .slice(0, 10)
       .map(
         (u, i) => `<div class="list-item" style="align-items:flex-start">
           <div class="grow">
@@ -717,7 +718,8 @@ function unparsedList() {
         </div>`,
       )
       .join('')}
-    <button class="btn sm block" style="margin-top:8px" data-action="copy-unparsed-all">Copy all ${list.length} (redacted)</button>
+    ${list.length > 10 ? `<div class="small muted" style="padding:8px 0">+ ${list.length - 10} more, included in Copy all.</div>` : ''}
+    <button class="btn sm block" style="margin-top:8px" data-action="copy-unparsed-all">Copy all ${list.length}${(app.state.inbox?.unparsedCount || 0) > list.length ? ` of ${app.state.inbox.unparsedCount}` : ''}, grouped (redacted)</button>
     <div class="small faint" style="margin-top:6px">Copies replace every digit with # and hide e-mail/UPI names, so they're safe to share for a parser fix.</div>
   </div>`;
 }
@@ -1352,7 +1354,10 @@ document.addEventListener('click', async (ev) => {
       break;
     }
     case 'copy-unparsed-all':
-      await copyText((app.state.inbox?.unparsed || []).map(unparsedText).join('\n\n-----\n\n'), 'Copied all (digits hidden)');
+      {
+        const g = H.groupUnparsed(app.state.inbox?.unparsed || [], { total: app.state.inbox?.unparsedCount });
+        await copyText(g.text, `Copied ${g.groups} group(s), digits hidden`);
+      }
       break;
     case 'mark-paid': {
       const set = paidSet();

@@ -1,7 +1,7 @@
 // Post-backfill health check and redaction helpers. Pure functions: callers pass `now`.
 import { accountById, normCategory, toMs, inboxItems } from './engine.js';
 
-export const EXPECTED_BACKEND = '2026-12-06.3';
+export const EXPECTED_BACKEND = '2026-12-06.4';
 const DAY = 86400000;
 const KNOWN_CHANNELS = new Set(['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm']);
 
@@ -88,6 +88,35 @@ export function healthReport(state, rules, { now = Date.now(), connected = true,
     add('warn', `No alerts found in 120 days for ${silent.length} card(s)`, `${silent.map((c) => c.short).join(', ')}. Either unused, or that bank's alert format isn't recognised (check Unparsed).`);
 
   return { items, cards };
+}
+
+/**
+ * Group unparsed alerts by sender + subject + reason and build one redacted text block to share.
+ * Each group shows how many e-mails it covers and up to perGroup redacted examples.
+ */
+export function groupUnparsed(list, { perGroup = 3, total } = {}) {
+  const groups = new Map();
+  for (const u of list || []) {
+    const subject = String(u.subject || '').replace(/\d/g, '#');
+    const key = `${String(u.from || '').toLowerCase()}|${subject}|${u.reason || ''}`;
+    if (!groups.has(key)) groups.set(key, { from: u.from || '', subject, reason: u.reason || '', items: [] });
+    groups.get(key).items.push(u);
+  }
+  const sorted = [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+  const lines = [`CardBrain unparsed alerts: ${(list || []).length}${total && total > (list || []).length ? ` of ${total}` : ''} e-mails in ${sorted.length} group(s). Digits shown as #.`];
+  sorted.forEach((g, i) => {
+    lines.push('', `=== Group ${i + 1}: ${g.items.length} e-mail(s) ===`, `From: ${redactAlert(g.from)}`, `Subject: ${g.subject}`, `Reason: ${g.reason}`);
+    const seen = new Set();
+    let shown = 0;
+    for (const u of g.items) {
+      const body = redactAlert(u.snippet);
+      if (seen.has(body) || shown >= perGroup) continue;
+      seen.add(body);
+      shown += 1;
+      lines.push(`--- example ${shown} ---`, body);
+    }
+  });
+  return { text: lines.join('\n'), groups: sorted.length };
 }
 
 /** A shareable plain-text report: counts and names only, no amounts, card numbers or merchants. */
