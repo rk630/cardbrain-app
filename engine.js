@@ -225,6 +225,7 @@ export function liveTxns(state) {
 /** Common category spellings mapped to rulebook names (kept identical to CATEGORY_ALIASES in Code.gs). */
 export const CATEGORY_ALIASES = {
   grocery: 'groceries', supermarket: 'groceries', quick_commerce: 'groceries',
+  online_shopping: 'shopping', ecommerce: 'shopping', e_commerce: 'shopping', online: 'shopping', retail: 'shopping',
   food: 'food_delivery', fooddelivery: 'food_delivery', food_order: 'food_delivery',
   restaurant: 'dining', restaurants: 'dining', eating_out: 'dining',
   movie: 'movies', cinema: 'movies',
@@ -996,7 +997,14 @@ export function inboxItems(state, rules, opts = {}) {
     .filter((t) => t.status === 'pending' && (t.source || 'manual').startsWith('manual') && now - toMs(t.txn_ts) > 24 * HOUR)
     .sort((a, b) => toMs(a.txn_ts) - toMs(b.txn_ts));
   const unparsedCount = Number(state?.inbox?.unparsedCount ?? state?.unparsedCount ?? 0);
-  return { untagged, stale, unparsedCount, count: untagged.length + stale.length + unparsedCount };
+  // Only the current super.money statement cycle feeds the unlock meter; older untagged rows are history.
+  const sm = rules ? accountById(rules, 'AXIS_SM') : null;
+  const cycle = sm ? periodRange('stmt_cycle', now, sm) : null;
+  const inCycle = (t) => !cycle || (toMs(t.txn_ts) >= cycle.start.getTime() && toMs(t.txn_ts) < cycle.end.getTime());
+  const untaggedCurrent = untagged.filter(inCycle);
+  const untaggedOlder = untagged.filter((t) => !inCycle(t));
+  // The badge counts what you can act on in the app (parser backlog is shown separately).
+  return { untagged, untaggedCurrent, untaggedOlder, stale, unparsedCount, count: untaggedCurrent.length + stale.length };
 }
 
 /** Per-account statement-cycle windows for the cycle_close action. */

@@ -724,7 +724,7 @@ function unparsedList() {
 
 function viewInbox() {
   const ib = E.inboxItems(app.state, app.rules, opts());
-  const untagged = ib.untagged
+  const untagged = ib.untaggedCurrent
     .map(
       (t) => `<div class="list-item">
         <div class="grow"><div><strong class="num">${money(t.amount_paise)}</strong> · ${esc(t.merchant || t.merchant_raw)}</div><div class="small muted">${fmtDateTime(t.txn_ts)} · ••${esc(t.card_last4 || smLast4())}</div></div>
@@ -747,8 +747,23 @@ function viewInbox() {
     )
     .join('');
   return `
-    <h2>Untagged ••${esc(smLast4())} payments (${ib.untagged.length})</h2>
-    <div class="card">${untagged || '<p class="empty">Nothing to tag.</p>'}</div>
+    <h2>Untagged ••${esc(smLast4())} payments this cycle (${ib.untaggedCurrent.length})</h2>
+    <div class="card">${untagged || '<p class="empty">Nothing to tag this cycle.</p>'}
+      ${
+        ib.untaggedCurrent.length > 1
+          ? `<div class="btns"><button class="btn sm" data-action="tag-all" data-scope="current" data-channel="upi_supermoney">All via super.money</button><button class="btn sm" data-action="tag-all" data-scope="current" data-channel="upi_other">All other UPI / POS</button></div>`
+          : ''
+      }
+    </div>
+    ${
+      ib.untaggedOlder.length
+        ? `<h2>Older cycles (${ib.untaggedOlder.length})</h2>
+          <div class="card stack">
+            <div class="small muted">These are from past statement cycles. They don't change this cycle's unlock meter, so tagging is only for your records.</div>
+            <div class="btns" style="margin-top:0"><button class="btn sm" data-action="tag-all" data-scope="older" data-channel="upi_supermoney">Tag all super.money</button><button class="btn sm" data-action="tag-all" data-scope="older" data-channel="upi_other">Tag all other UPI / POS</button></div>
+          </div>`
+        : ''
+    }
     <h2>Pending over 24 hours (${ib.stale.length})</h2>
     <div class="card">${stale || '<p class="empty">No stale logs.</p>'}</div>
     <h2>Unparsed emails</h2>
@@ -1217,6 +1232,23 @@ document.addEventListener('click', async (ev) => {
     case 'paid':
       await logPayment(Number(el.dataset.rank), el.dataset.channel);
       break;
+    case 'tag-all': {
+      const ib = E.inboxItems(app.state, app.rules, opts());
+      const rows = el.dataset.scope === 'older' ? ib.untaggedOlder : ib.untaggedCurrent;
+      const label = el.dataset.channel === 'upi_supermoney' ? 'super.money' : 'other UPI / POS';
+      if (!rows.length || !confirm(`Tag ${rows.length} payment(s) as ${label}?`)) return;
+      const now = new Date().toISOString();
+      for (const t of rows) {
+        t.channel = el.dataset.channel;
+        t.updated_at = now;
+        enqueue('update', { txn_id: t.txn_id, patch: { channel: el.dataset.channel } });
+      }
+      await saveState();
+      toast(`Tagged ${rows.length} as ${label}. Syncing in the background.`);
+      render();
+      sync();
+      break;
+    }
     case 'tag':
       await updateTxn(el.dataset.id, { channel: el.dataset.channel }, el.dataset.channel === 'upi_supermoney' ? 'Tagged super.money' : 'Tagged other UPI / POS');
       break;

@@ -64,7 +64,8 @@ export function healthReport(state, rules, { now = Date.now(), connected = true,
 
   const fx = txns.filter((t) => t.amount_paise === '' || t.amount_paise == null).length;
   if (fx) add('info', `${fx} foreign-currency row(s) without an INR amount`, 'They are listed but not counted toward caps until the INR amount is known.');
-  if (ib.untagged.length) add('info', `${ib.untagged.length} super.money payment(s) to tag`, 'Tag them in Inbox so the 3%/1% unlock meter is accurate.');
+  if (ib.untaggedCurrent.length) add('info', `${ib.untaggedCurrent.length} super.money payment(s) this cycle to tag`, 'Tag them in Inbox so the 3%/1% unlock meter is accurate.');
+  if (ib.untaggedOlder.length) add('info', `${ib.untaggedOlder.length} older super.money payment(s) untagged`, "They're from past statement cycles and don't affect the meter. Inbox has a tag-all button.");
   if (ib.stale.length) add('info', `${ib.stale.length} manual log(s) waiting over 24 h`, 'Confirm or decline them in Inbox.');
 
   // Per card: did alerts arrive?
