@@ -395,8 +395,8 @@ async function setDemo(on) {
 async function saveSettingsFromForm(form) {
   const url = form.querySelector('[name=url]').value.trim();
   const token = form.querySelector('[name=token]').value.trim();
-  if (url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) return toast('That does not look like an Apps Script /exec URL');
-  if (token && !/^[0-9a-f]{32}$/i.test(token)) return toast('The token is the 32-character value from the Config tab');
+  if (url && !/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(url)) return toast('Paste the Web app URL ending in /exec (Deploy > Manage deployments)');
+  if (token && !/^[A-Za-z0-9_-]{16,128}$/.test(token)) return toast('Paste the token value from the Config tab of your Sheet');
   if (url) localStorage.setItem(LS.url, url);
   if (token) localStorage.setItem(LS.token, token);
   toast('Saved on this device');
