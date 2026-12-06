@@ -479,7 +479,20 @@ function render() {
   const main = document.getElementById('main');
   const views = { now: viewNow, spend: viewSpend, activity: viewActivity, inbox: viewInbox, vault: viewVault, settings: viewSettings };
   main.dataset.view = app.tab;
-  main.innerHTML = (views[app.tab] || viewNow)();
+  let html;
+  try {
+    html = (views[app.tab] || viewNow)();
+  } catch (e) {
+    // Never leave the previous screen up: show what failed so it can be reported.
+    console.error(e);
+    app.lastRenderError = `${app.tab}: ${e && e.message}\n${String((e && e.stack) || '').split('\n').slice(0, 4).join('\n')}`;
+    html = `<div class="card alert" style="margin-top:16px">
+      <strong>This screen hit an error.</strong>
+      <div class="small redacted" style="margin-top:6px">${esc(app.lastRenderError)}</div>
+      <div class="btns"><button class="btn sm" data-action="copy-error">Copy error</button><button class="btn sm ghost" data-action="tab" data-tab="activity">Go to Activity</button></div>
+    </div>`;
+  }
+  main.innerHTML = html;
 }
 
 // ------------------------------------------------------------------ lock screen
@@ -918,7 +931,7 @@ function txnRow(t, opts) {
   const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === E.normCategory(t.category) ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
   return `<div class="txn ${open ? 'open' : ''} ${status === 'declined' ? 'declined' : ''}" data-bank="${esc(acct?.bank || '')}">
     <button class="txn-main" data-action="txn-open" data-id="${esc(t.txn_id)}" aria-expanded="${open}">
-      <span class="txn-ic">${esc((t.merchant || t.merchant_raw || '?').trim().charAt(0).toUpperCase())}</span>
+      <span class="txn-ic">${esc(String(t.merchant || t.merchant_raw || '?').trim().charAt(0).toUpperCase())}</span>
       <span class="grow">
         <span class="txn-name ellipsis">${esc(t.merchant || t.merchant_raw || 'Unknown')}</span>
         <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc(E.normCategory(t.category).replace(/_/g, ' '))}</span>
@@ -1367,6 +1380,9 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'backup':
       exportBackup();
+      break;
+    case 'copy-error':
+      await copyText(`CardBrain error (rules ${app.rules?.version}, backend ${app.state.backendVersion || '?'})\n${app.lastRenderError || ''}`, 'Error copied');
       break;
     case 'copy-health':
       await copyText(H.reportText(healthNow(), { appVersion: app.rules.version, backendVersion: app.state.backendVersion }), 'Health report copied');

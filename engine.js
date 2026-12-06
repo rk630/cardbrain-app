@@ -8,11 +8,12 @@ const HOUR = 60 * MINUTE;
 
 // ---------------------------------------------------------------- time (IST) helpers
 
+/** Epoch ms of a Date, ISO string or number. Anything else (blank cells, null) is NaN, never an exception. */
 export function toMs(x) {
   if (x instanceof Date) return x.getTime();
   if (typeof x === 'number') return x;
   if (typeof x === 'string') return Date.parse(x);
-  throw new TypeError('Expected a Date, ISO string or epoch ms');
+  return NaN;
 }
 
 /** Calendar parts of an instant as seen in IST (+05:30). */
@@ -588,7 +589,8 @@ function gateProgressCtx(ctx, gate) {
 
 function benefitUses(ctx, benefitId) {
   const r = periodRange('cal_month', ctx.now);
-  return (ctx.state.benefits || []).filter((u) => u.benefit_id === benefitId && inRange({ txn_ts: u.ts }, r)).length;
+  const uses = Array.isArray(ctx.state.benefits) ? ctx.state.benefits : [];
+  return uses.filter((u) => u && u.benefit_id === benefitId && inRange({ txn_ts: u.ts }, r)).length;
 }
 
 // ---------------------------------------------------------------- scoring
@@ -989,7 +991,7 @@ export function vaultSummary(state, rules, opts = {}) {
 
 export function inboxItems(state, rules, opts = {}) {
   const now = toMs(opts.now ?? Date.now());
-  const txns = state?.txns || [];
+  const txns = (Array.isArray(state?.txns) ? state.txns : []).filter(Boolean);
   const untagged = txns
     .filter((t) => t.account_id === 'AXIS_SM' && t.channel === 'upi_unknown' && t.status !== 'declined' && t.status !== 'deleted')
     .sort((a, b) => toMs(b.txn_ts) - toMs(a.txn_ts));

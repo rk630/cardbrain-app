@@ -72,7 +72,7 @@ export function filterTxns(txns, rules, f = {}, now = Date.now()) {
   const status = f.status || 'all';
   const out = [];
   for (const t of txns || []) {
-    if (t.status === 'deleted') continue;
+    if (!t || t.status === 'deleted') continue;
     if (status !== 'all' && (t.status || 'confirmed') !== status) continue;
     if (f.accountId && t.account_id !== f.accountId) continue;
     if (f.category && normCategory(t.category) !== f.category) continue;
@@ -110,6 +110,7 @@ export function summarize(rows) {
   let refunds = 0;
   let count = 0;
   for (const t of rows) {
+    if (!t) continue;
     const a = Number(t.amount_paise);
     if (t.status === 'declined' || !Number.isFinite(a) || t.amount_paise === '' || t.amount_paise == null) continue;
     count += 1;
@@ -152,7 +153,7 @@ export function spendSnapshot(txns, now) {
   const prevSamePoint = istDate(p.y, p.m - 1, Math.min(p.d, prevDays)).getTime() + (n - dayStart);
   const sums = { month: 0, prevToDate: 0, today: 0, week: 0, count: 0 };
   for (const t of txns || []) {
-    if (t.status === 'declined' || t.status === 'deleted' || t.amount_paise === '' || t.amount_paise == null) continue;
+    if (!t || t.status === 'declined' || t.status === 'deleted' || t.amount_paise === '' || t.amount_paise == null) continue;
     const a = Number(t.amount_paise);
     if (!Number.isFinite(a)) continue;
     const ms = toMs(t.txn_ts);
@@ -180,7 +181,7 @@ export function spendSnapshot(txns, now) {
 export function recentTxns(txns, limit = 5, now = Date.now()) {
   const n = toMs(now);
   return (txns || [])
-    .filter((t) => t.status !== 'deleted' && toMs(t.txn_ts) <= n)
+    .filter((t) => t && t.status !== 'deleted' && toMs(t.txn_ts) <= n)
     .sort((a, b) => toMs(b.txn_ts) - toMs(a.txn_ts))
     .slice(0, limit);
 }
