@@ -1,7 +1,7 @@
 // Post-backfill health check and redaction helpers. Pure functions: callers pass `now`.
 import { accountById, normCategory, toMs, inboxItems } from './engine.js';
 
-export const EXPECTED_BACKEND = '2026-12-06.6';
+export const EXPECTED_BACKEND = '2026-12-06.7';
 const DAY = 86400000;
 const KNOWN_CHANNELS = new Set(['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm']);
 

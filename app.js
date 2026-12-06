@@ -347,6 +347,7 @@ function defaultWizard(tile = E.NOW_TILES[0]) {
   return {
     tileId: tile.id,
     customMerchant: false,
+    note: '',
     merchant: tile.merchant,
     category: tile.category,
     mode: tile.mode,
@@ -408,7 +409,7 @@ async function logPayment(rank, channelOverride) {
     merchant_raw: w.merchant || prettyCat(w.category),
     category: w.category,
     channel,
-    note: w.forex ? 'Forex: INR amount is an estimate' : '',
+    note: [String(w.note || '').trim(), w.forex ? 'Forex: INR amount is an estimate' : ''].filter(Boolean).join(' · '),
     created_at: now,
     updated_at: now,
   };
@@ -423,6 +424,7 @@ async function logPayment(rank, channelOverride) {
   await saveState();
   toast(`Logged ${money(txn.amount_paise)} on ${account.short} ••${txn.card_last4}`);
   app.wizard.amount = '';
+  app.wizard.note = '';
   render();
   sync();
 }
@@ -812,6 +814,7 @@ function viewSpend() {
       <label class="field" style="width:42%"><span>Category</span><select data-input="category">${cats}</select></label>
       <label class="field grow"><span>Merchant</span>${merchantSel}</label>
     </div>
+    <label class="field" style="margin-top:8px"><span>What's it for? (optional)</span><input type="text" data-input="note" maxlength="120" value="${esc(w.note || '')}" placeholder="e.g. milk, birthday gift, office lunch" autocomplete="off"></label>
     ${w.customMerchant ? `<label class="field" style="margin-top:8px"><span>New merchant name</span><input type="text" data-input="merchant" value="${esc(w.merchant)}" maxlength="40" placeholder="e.g. Cinepolis" autocomplete="off"></label>` : ''}
 
     <h2>How</h2>
@@ -1013,6 +1016,47 @@ async function submitPin(form) {
   render();
 }
 
+// ------------------------------------------------------------------ notes and "always use this category"
+
+/** Normalised merchant key used to match the same payee across payments (same as the backend rules). */
+const merchantKey = (t) => String(t.merchant_raw || t.merchant || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** After you re-categorise a payment, offer to apply it to this payee's other payments and to future alerts. */
+function ruleOffer(t) {
+  const edit = app.lastCategoryEdit;
+  if (!edit || edit.txnId !== t.txn_id) return '';
+  const cat = E.normCategory(edit.category);
+  const key = merchantKey(t);
+  if (cat === 'other' || key.length < 4) return '';
+  const others = app.state.txns.filter((x) => x && x.txn_id !== t.txn_id && merchantKey(x) === key && E.normCategory(x.category) !== cat).length;
+  const name = t.merchant || t.merchant_raw;
+  return `<button class="btn sm primary block" data-action="always-category" data-id="${esc(t.txn_id)}" data-category="${esc(cat)}">
+    Always use ${esc(prettyCat(cat))} for ${esc(name)}${others ? ` (${others} more payment${others === 1 ? '' : 's'})` : ''}</button>
+    <div class="small faint">Also teaches the backend, so future ${esc(name)} payments arrive as ${esc(prettyCat(cat))}.</div>`;
+}
+
+async function alwaysCategory(txnId, category) {
+  const t = app.state.txns.find((x) => x.txn_id === txnId);
+  if (!t) return;
+  const key = merchantKey(t);
+  const now = new Date().toISOString();
+  let n = 0;
+  for (const x of app.state.txns) {
+    if (!x || merchantKey(x) !== key || E.normCategory(x.category) === category) continue;
+    x.category = category;
+    x.updated_at = now;
+    enqueue('update', { txn_id: x.txn_id, patch: { category } });
+    n += 1;
+  }
+  // Backend merchant rule: contains-match on the raw payee name, checked before the general rules.
+  enqueue('rule', { rule: { priority: 5, pattern: String(t.merchant_raw || t.merchant).trim(), match: 'contains', merchant: t.merchant || t.merchant_raw, category, channel_hint: '' } });
+  app.lastCategoryEdit = null;
+  await saveState();
+  toast(`${prettyCat(category)} for ${t.merchant || t.merchant_raw}: ${n} payment${n === 1 ? '' : 's'} updated, future ones too`);
+  render();
+  sync();
+}
+
 // ------------------------------------------------------------------ activity (search, filters, export)
 
 function activityRows() {
@@ -1030,6 +1074,7 @@ function txnRow(t, opts) {
       <span class="txn-ic">${esc(String(t.merchant || t.merchant_raw || '?').trim().charAt(0).toUpperCase())}</span>
       <span class="grow">
         <span class="txn-name ellipsis">${esc(t.merchant || t.merchant_raw || 'Unknown')}</span>
+        ${t.note && !/^(Forex: INR amount is an estimate|marked as already used|Refund)$/.test(t.note) ? `<span class="txn-note ellipsis">“${esc(t.note)}”</span>` : ''}
         <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc(E.normCategory(t.category).replace(/_/g, ' '))}</span>
       </span>
       <span class="txn-right">${status !== 'confirmed' ? `<span class="tag ${status === 'pending' ? 'warn' : 'bad'}">${status}</span>` : ''}<span class="txn-time">${opts?.withDate ? `${fmtDate(t.txn_ts)}, ` : ''}${fmtTime(t.txn_ts)}</span><span class="txn-amt num ${amt != null && amt < 0 ? 'pos' : ''}">${amt == null ? `${esc(t.currency || '')} ${t.fx_amount != null ? (Number(t.fx_amount) / 100).toFixed(2) : ''}` : money(-amt, { sign: amt < 0 })}</span></span>
@@ -1044,7 +1089,11 @@ function txnRow(t, opts) {
               <span class="k">Source</span><span>${esc(t.source || '—')}</span>
               ${t.note ? `<span class="k">Note</span><span>${esc(t.note)}</span>` : ''}
             </div>
+            <label class="field"><span>What was this for?</span>
+              <div class="row" style="gap:8px"><input type="text" class="grow" maxlength="120" data-txn-note="${esc(t.txn_id)}" value="${esc(t.note || '')}" placeholder="e.g. milk and eggs, Diwali gift"><button class="btn sm" data-action="save-note" data-id="${esc(t.txn_id)}">Save</button></div>
+            </label>
             <label class="field"><span>Category</span><select data-txn-category="${esc(t.txn_id)}">${cats}</select></label>
+            ${ruleOffer(t)}
             <div class="btns">
               ${status !== 'confirmed' ? `<button class="btn sm primary" data-action="status" data-id="${esc(t.txn_id)}" data-status="confirmed">Mark confirmed</button>` : ''}
               ${status !== 'declined' ? `<button class="btn sm" data-action="status" data-id="${esc(t.txn_id)}" data-status="declined">Mark declined</button>` : ''}
@@ -1487,6 +1536,14 @@ document.addEventListener('click', async (ev) => {
     case 'backup':
       exportBackup();
       break;
+    case 'save-note': {
+      const input = document.querySelector(`[data-txn-note="${CSS.escape(el.dataset.id)}"]`);
+      if (input) await updateTxn(el.dataset.id, { note: input.value.trim() }, input.value.trim() ? 'Note saved' : 'Note removed');
+      break;
+    }
+    case 'always-category':
+      await alwaysCategory(el.dataset.id, el.dataset.category);
+      break;
     case 'benefit-used': {
       const use = { use_id: uuid(), benefit_id: el.dataset.benefit, account_id: el.dataset.account, ts: new Date().toISOString(), value_paise: 0, note: 'marked as already used' };
       app.state.benefits = [...(Array.isArray(app.state.benefits) ? app.state.benefits : []), use];
@@ -1592,6 +1649,10 @@ document.addEventListener('input', (ev) => {
     }, 250);
     return;
   }
+  if (k === 'note') {
+    app.wizard.note = el.value;
+    return;
+  }
   if (k === 'merchant') {
     app.wizard.merchant = el.value;
     app.wizard.tileId = null;
@@ -1616,7 +1677,10 @@ document.addEventListener('change', async (ev) => {
     return render();
   }
   const tc = ev.target.closest('[data-txn-category]');
-  if (tc) return updateTxn(tc.dataset.txnCategory, { category: tc.value }, 'Category updated');
+  if (tc) {
+    app.lastCategoryEdit = { txnId: tc.dataset.txnCategory, category: tc.value };
+    return updateTxn(tc.dataset.txnCategory, { category: tc.value }, 'Category updated');
+  }
   const el = ev.target.closest('[data-input]');
   if (!el || !app.wizard) return;
   if (el.dataset.input === 'restore') {
