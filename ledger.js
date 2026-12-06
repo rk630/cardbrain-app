@@ -135,6 +135,56 @@ export function groupByDay(rows) {
   return groups;
 }
 
+// ---------------------------------------------------------------- spend snapshot (Now screen)
+
+/**
+ * Month-to-date spend vs the same point last month, plus today and the last 7 days (IST).
+ * Counts confirmed and pending rows with an INR amount; declined rows are ignored; refunds reduce spend.
+ */
+export function spendSnapshot(txns, now) {
+  const n = toMs(now);
+  const p = istParts(n);
+  const dayStart = istDate(p.y, p.m, p.d).getTime();
+  const monthStart = istDate(p.y, p.m, 1).getTime();
+  const prevMonthStart = istDate(p.y, p.m - 1, 1).getTime();
+  // Same elapsed point in last month, clamped to its length (e.g. 31 Mar -> 28/29 Feb)
+  const prevDays = new Date(Date.UTC(p.y, p.m - 1, 0)).getUTCDate();
+  const prevSamePoint = istDate(p.y, p.m - 1, Math.min(p.d, prevDays)).getTime() + (n - dayStart);
+  const sums = { month: 0, prevToDate: 0, today: 0, week: 0, count: 0 };
+  for (const t of txns || []) {
+    if (t.status === 'declined' || t.status === 'deleted' || t.amount_paise === '' || t.amount_paise == null) continue;
+    const a = Number(t.amount_paise);
+    if (!Number.isFinite(a)) continue;
+    const ms = toMs(t.txn_ts);
+    if (ms > n) continue;
+    if (ms >= monthStart) {
+      sums.month += a;
+      sums.count += 1;
+    }
+    if (ms >= prevMonthStart && ms < prevSamePoint) sums.prevToDate += a;
+    if (ms >= dayStart) sums.today += a;
+    if (ms >= dayStart - 6 * DAY) sums.week += a;
+  }
+  return {
+    monthPaise: sums.month,
+    prevToDatePaise: sums.prevToDate,
+    deltaPaise: sums.month - sums.prevToDate,
+    todayPaise: sums.today,
+    weekPaise: sums.week,
+    count: sums.count,
+    monthLabel: new Date(monthStart + 6 * 3600000).toLocaleString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' }),
+  };
+}
+
+/** The most recent `limit` transactions (any status except deleted), newest first. */
+export function recentTxns(txns, limit = 5, now = Date.now()) {
+  const n = toMs(now);
+  return (txns || [])
+    .filter((t) => t.status !== 'deleted' && toMs(t.txn_ts) <= n)
+    .sort((a, b) => toMs(b.txn_ts) - toMs(a.txn_ts))
+    .slice(0, limit);
+}
+
 // ---------------------------------------------------------------- CSV
 
 const CSV_COLUMNS = ['date', 'time', 'merchant', 'merchant_raw', 'category', 'card', 'last4', 'channel', 'amount_inr', 'currency', 'fx_amount', 'status', 'source', 'note', 'txn_id'];

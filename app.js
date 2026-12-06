@@ -142,6 +142,7 @@ const bar = (frac, cls = '', pendingFrac = 0) =>
     pendingFrac > 0 ? `<span class="pending" style="left:${(clamp01(frac) * 100).toFixed(1)}%;width:${(clamp01(pendingFrac) * 100).toFixed(1)}%"></span>` : ''
   }</div>`;
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const ago = (iso) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -577,10 +578,32 @@ function viewNow() {
         )
         .join('')}</div>`
     : '';
+  const snap = L.spendSnapshot(app.state.txns, new Date());
+  const recent = L.recentTxns(app.state.txns, 5, new Date());
+  const delta = snap.deltaPaise;
+  const deltaTxt = snap.prevToDatePaise
+    ? `<span class="delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${money(Math.abs(delta))}</span> vs same day last month`
+    : 'No spends yet last month to compare';
   return `${connectBanner()}
+    <div class="card snapshot">
+      <div class="small muted">Spent in ${esc(snap.monthLabel)}</div>
+      <div class="snap-big num">${money(snap.monthPaise)}</div>
+      <div class="small muted num">${deltaTxt}</div>
+      <div class="snap-row">
+        <div><div class="small muted">Today</div><div class="num">${money(snap.todayPaise)}</div></div>
+        <div><div class="small muted">Last 7 days</div><div class="num">${money(snap.weekPaise)}</div></div>
+        <div><div class="small muted">Transactions</div><div class="num">${snap.count}</div></div>
+      </div>
+    </div>
     ${duesCard}
     <h2>Best card right now</h2>
     <div class="tiles">${tiles}</div>
+    ${
+      recent.length
+        ? `<h2 class="row between"><span>Recent spends</span><button class="link" data-action="tab" data-tab="activity">See all</button></h2>
+          <div class="card txns">${recent.map((t) => txnRow(t, { withDate: true })).join('')}</div>`
+        : ''
+    }
 
     <div class="cols"><section>
     <h2>${esc(E.accountById(app.rules, 'AXIS_SM')?.short ?? '')} ••${esc(smLast4())} unlock meter</h2>
@@ -887,7 +910,7 @@ function activityRows() {
   return L.filterTxns(app.state.txns, app.rules, app.filter, new Date());
 }
 
-function txnRow(t) {
+function txnRow(t, opts) {
   const acct = E.accountById(app.rules, t.account_id);
   const amt = t.amount_paise === '' || t.amount_paise == null ? null : Number(t.amount_paise);
   const open = app.openTxn === t.txn_id;
@@ -900,7 +923,7 @@ function txnRow(t) {
         <span class="txn-name ellipsis">${esc(t.merchant || t.merchant_raw || 'Unknown')}</span>
         <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc(E.normCategory(t.category).replace(/_/g, ' '))}</span>
       </span>
-      <span class="txn-right">${status !== 'confirmed' ? `<span class="tag ${status === 'pending' ? 'warn' : 'bad'}">${status}</span>` : ''}<span class="txn-amt num ${amt != null && amt < 0 ? 'pos' : ''}">${amt == null ? `${esc(t.currency || '')} ${t.fx_amount != null ? (Number(t.fx_amount) / 100).toFixed(2) : ''}` : money(-amt, { sign: amt < 0 })}</span></span>
+      <span class="txn-right">${status !== 'confirmed' ? `<span class="tag ${status === 'pending' ? 'warn' : 'bad'}">${status}</span>` : ''}<span class="txn-time">${opts?.withDate ? `${fmtDate(t.txn_ts)}, ` : ''}${fmtTime(t.txn_ts)}</span><span class="txn-amt num ${amt != null && amt < 0 ? 'pos' : ''}">${amt == null ? `${esc(t.currency || '')} ${t.fx_amount != null ? (Number(t.fx_amount) / 100).toFixed(2) : ''}` : money(-amt, { sign: amt < 0 })}</span></span>
     </button>
     ${
       open
