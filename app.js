@@ -6,8 +6,10 @@ import * as L from './ledger.js';
 import * as Lock from './lock.js';
 import * as H from './health.js';
 import { makeDemoState } from './demo-data.js';
+import * as G from './google.js';
+import { createLocalBackend } from './local-backend.js';
 
-const LS = { url: 'cb.execUrl', token: 'cb.token', demo: 'cb.demo', config: 'cb.localConfig', cycleClose: 'cb.lastCycleClose', paid: 'cb.paidStatements' };
+const LS = { url: 'cb.execUrl', token: 'cb.token', demo: 'cb.demo', config: 'cb.localConfig', cycleClose: 'cb.lastCycleClose', paid: 'cb.paidStatements', mode: 'cb.mode' };
 const DUE_SOON_DAYS = 7;
 const paidSet = () => new Set(JSON.parse(localStorage.getItem(LS.paid) || '[]'));
 const STALE_MIN = 30;
@@ -143,7 +145,10 @@ function emptyState() {
 }
 
 const isDemo = () => localStorage.getItem(LS.demo) === '1';
-const isConfigured = () => !!(localStorage.getItem(LS.url) && localStorage.getItem(LS.token));
+/** Signed in with Google: this phone reads Gmail itself and keeps the ledger (no Apps Script, no Sheet). */
+const isGoogle = () => localStorage.getItem(LS.mode) === 'google';
+const isConfigured = () => isGoogle() || !!(localStorage.getItem(LS.url) && localStorage.getItem(LS.token));
+const GMAIL_EVERY_MS = 2 * 60000;
 const stateKey = () => (isDemo() ? 'state:demo' : 'state:live');
 const localConfig = () => JSON.parse(localStorage.getItem(LS.config) || '{}');
 
@@ -221,7 +226,40 @@ function toast(msg) {
 
 // ------------------------------------------------------------------ backend
 
+let localBe = null;
+let backupTimer = null;
+function local() {
+  return (localBe ??= createLocalBackend({
+    store: { load: () => idb.get('local:db'), save: (db) => idb.set('local:db', db) },
+    gmail: G.gmail,
+    onChange: () => {
+      clearTimeout(backupTimer);
+      backupTimer = setTimeout(backupToDrive, 15000);
+    },
+  }));
+}
+
+/** Copy the ledger to the hidden CardBrain folder in the user's own Google Drive (quietly; retried on the next change). */
+async function backupToDrive({ quiet = true } = {}) {
+  if (!isGoogle() || !G.savedToken()) return;
+  try {
+    await G.drive.save(await local().snapshot());
+    localStorage.setItem('cb.lastBackup', new Date().toISOString());
+    if (!quiet) {
+      toast('Backed up to your Google Drive');
+      render();
+    }
+  } catch (e) {
+    if (!quiet) toast(`Backup failed: ${e.message}`);
+  }
+}
+
 async function api(action, payload = {}) {
+  if (isGoogle()) {
+    const j = await local().handle(action, payload);
+    if (!j.ok) throw new Error(j.error || 'Request failed');
+    return j;
+  }
   const url = localStorage.getItem(LS.url);
   const token = localStorage.getItem(LS.token);
   if (!url || !token) throw new Error('Backend not configured');
@@ -291,9 +329,11 @@ async function sync({ full = false, quiet = true } = {}) {
   renderChrome();
   try {
     await flushQueue();
+    if (isGoogle()) await checkGmail({ force: full });
     const since = full || !app.state.serverTime ? null : new Date(Date.parse(app.state.serverTime) - 120000).toISOString();
     const j = await api('state', since ? { since } : {});
     mergeState(j);
+    if (isGoogle()) app.state.mode = 'google';
     refreshRules();
     app.lastError = null;
     await saveState();
@@ -306,6 +346,72 @@ async function sync({ full = false, quiet = true } = {}) {
     app.syncing = false;
     render();
   }
+}
+
+/** Google mode: read new bank e-mails from Gmail (needs a sign-in token, which lasts about an hour). */
+async function checkGmail({ force = false } = {}) {
+  if (!G.savedToken()) {
+    app.needGoogle = true;
+    return;
+  }
+  const last = Date.parse(localStorage.getItem('cb.lastGmail') || 0);
+  if (!force && Date.now() - last < GMAIL_EVERY_MS) return;
+  try {
+    await api('ingest');
+    app.needGoogle = false;
+    localStorage.setItem('cb.lastGmail', new Date().toISOString());
+  } catch (e) {
+    if (G.isAuthError(e)) app.needGoogle = true;
+    else throw e;
+  }
+}
+
+/** Sign in with Google (from a tap). First time on this phone: restore the Drive backup if there is one. */
+async function googleSignIn() {
+  const first = !isGoogle();
+  try {
+    await G.signIn({ consent: first });
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  app.needGoogle = false;
+  if (first) {
+    localStorage.setItem(LS.mode, 'google');
+    if (isDemo()) localStorage.setItem(LS.demo, '0');
+    app.state = (await idb.get('state:live')) || emptyState();
+    try {
+      if (await local().isEmpty()) {
+        const backup = await G.drive.load();
+        if (backup) {
+          await local().restore(backup);
+          toast('Restored your data from Google Drive');
+        }
+      }
+    } catch {
+      /* no backup yet */
+    }
+  }
+  await sync({ full: true, quiet: false });
+  if (first && !Object.keys(app.state.profile?.accounts || {}).length) {
+    app.tab = 'settings';
+    render();
+    setTimeout(() => document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    toast('Signed in. Now add your cards.');
+  }
+}
+
+async function googleSignOut() {
+  if (!confirm('Sign out of Google on this phone? Your data stays on this phone and in your Google Drive backup.')) return;
+  await backupToDrive();
+  await G.signOut();
+  localStorage.removeItem(LS.mode);
+  app.state = emptyState();
+  await idb.del('state:live');
+  await idb.del('local:db');
+  localBe = null;
+  toast('Signed out');
+  render();
 }
 
 /** Once a day, ask the server to snapshot each card's last closed statement cycle (server de-duplicates). */
@@ -321,7 +427,14 @@ async function maybeCloseCycles() {
 }
 
 async function runBackfill() {
-  if (!isConfigured()) return toast('Add the /exec URL and token first');
+  if (!isConfigured()) return toast('Sign in with Google first');
+  if (isGoogle() && !G.savedToken()) {
+    try {
+      await G.signIn();
+    } catch (e) {
+      return toast(e.message);
+    }
+  }
   app.backfill = { status: 'Starting…' };
   render();
   try {
@@ -502,6 +615,9 @@ function renderChrome() {
     text = 'Not connected';
   } else if (app.syncing) {
     text = 'Syncing…';
+  } else if (isGoogle() && app.needGoogle) {
+    cls += ' warn';
+    text = 'Tap to check Gmail';
   } else if (app.lastError) {
     cls += ' bad';
     text = 'Sync error';
@@ -608,8 +724,8 @@ function unlock() {
 function connectBanner() {
   if (isDemo() || isConfigured()) return '';
   return `<div class="card banner stack">
-    <div><strong>No backend connected yet.</strong> <span class="muted">Try everything with sample data, or paste your Apps Script /exec URL and token in Settings.</span></div>
-    <div class="btns"><button class="btn violet" data-action="demo-on">Load demo data</button><button class="btn" data-action="tab" data-tab="settings">Open Settings</button></div>
+    <div><strong>Welcome to CardBrain.</strong> <span class="muted">Sign in with Google so CardBrain can read the bank alert e-mails in your Gmail. Your data stays on this phone and in your own Google Drive.</span></div>
+    <div class="btns"><button class="btn primary" data-action="google-signin">Sign in with Google</button><button class="btn" data-action="demo-on">Try demo data</button></div>
   </div>`;
 }
 
@@ -623,6 +739,15 @@ function noCardsBanner() {
 }
 
 function viewNow() {
+  if (!isDemo() && !isConfigured()) {
+    return `${connectBanner()}
+    <div class="card stack small muted">
+      <div><strong style="color:var(--text)">How it works</strong></div>
+      <div>1. Sign in with Google and allow CardBrain to read your Gmail.</div>
+      <div>2. Add your cards: type, last 4 digits and statement day.</div>
+      <div>3. CardBrain reads your bank alerts (Axis, SBI, HDFC, ICICI) and shows the best card for every spend.</div>
+    </div>`;
+  }
   const st = engineState();
   const o = opts();
   const cards = E.nowCards(st, app.rules, o);
@@ -1327,7 +1452,7 @@ function myCardsBlock() {
         <label class="field grow"><span>Credit limit ₹ (optional)</span><input name="limitRupees" inputmode="numeric" placeholder="1,00,000" value="${cur.limitPaise != null ? esc(String(cur.limitPaise / 100)) : ''}"></label>
         <label class="field grow"><span>Expiry MM/YY (optional)</span><input name="expiry" placeholder="08/29" maxlength="5" value="${esc(cur.expiry || '')}"></label>
       </div>
-      <div class="small muted">Saved in your own Google Sheet. Your card type missing? Ask the person who set up CardBrain for you to add it.</div>
+      <div class="small muted">${isGoogle() ? 'Saved on this phone and in your Google Drive backup.' : 'Saved in your own Google Sheet.'} Your card type missing? Ask the person who set up CardBrain for you to add it.</div>
       <div class="btns" style="margin-top:0"><button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add card'}</button>${editing ? '<button class="btn ghost" type="button" data-action="card-cancel">Cancel</button>' : ''}</div>
     </form>`;
 }
@@ -1358,6 +1483,39 @@ async function submitCard(form) {
   } catch (e) {
     toast(e.message);
   }
+}
+
+/** Settings > Account: Google sign-in (phone-only), or the owner's own Apps Script backend. */
+function accountBlock(url, hasToken) {
+  const scriptForm = `<form class="card stack" data-form="backend" autocomplete="off">
+      <label class="field"><span>Apps Script /exec URL</span><input type="url" name="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(url)}"></label>
+      <label class="field"><span>Token (Config tab, 32 characters)</span><input type="password" name="token" placeholder="${hasToken ? '•••••••• saved on this device' : 'paste token'}"></label>
+      <div class="small muted">Stored only on this device. Sent only inside POST bodies, never in a URL.</div>
+      <button class="btn primary block" type="submit">Save and sync</button>
+    </form>`;
+  if (isGoogle()) {
+    const lastGmail = localStorage.getItem('cb.lastGmail');
+    const lastBackup = localStorage.getItem('cb.lastBackup');
+    return `<h2>Account</h2>
+    <div class="card stack">
+      <div><strong>Signed in with Google</strong> <span class="tag good">this phone reads your Gmail</span></div>
+      <div class="small muted">Gmail checked ${lastGmail ? ago(lastGmail) : 'not yet'} · Drive backup ${lastBackup ? ago(lastBackup) : 'not yet'}.
+        Your data stays on this phone, with a backup in a hidden CardBrain folder in your own Google Drive. Nobody else can see it.</div>
+      <div class="btns" style="margin-top:0">
+        <button class="btn primary" data-action="force-sync">Check Gmail now</button>
+        <button class="btn" data-action="drive-backup">Back up now</button>
+        <button class="btn ghost" data-action="google-signout">Sign out</button>
+      </div>
+    </div>`;
+  }
+  if (isConfigured()) return `<h2>Backend (Apps Script)</h2>${scriptForm}`;
+  return `<h2>Account</h2>
+    <div class="card stack">
+      <div><strong>Sign in with Google</strong></div>
+      <div class="small muted">CardBrain reads only the bank alert e-mails in your Gmail, on this phone. Your data stays on this phone and in your own Google Drive. Google will warn that the app isn't verified: tap <b>Advanced → Go to CardBrain</b>, then tick every box.</div>
+      <button class="btn primary block" data-action="google-signin">Sign in with Google</button>
+    </div>
+    <details class="card" style="margin-top:10px"><summary class="small muted">Advanced: use your own Apps Script backend</summary>${scriptForm}</details>`;
 }
 
 function viewSettings() {
@@ -1414,13 +1572,7 @@ function viewSettings() {
     </div>
     ${myCardsBlock()}
     </section><section>
-    <h2>Backend</h2>
-    <form class="card stack" data-form="backend" autocomplete="off">
-      <label class="field"><span>Apps Script /exec URL</span><input type="url" name="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(url)}"></label>
-      <label class="field"><span>Token (Config tab, 32 characters)</span><input type="password" name="token" placeholder="${hasToken ? '•••••••• saved on this device' : 'paste token'}"></label>
-      <div class="small muted">Stored only on this device. Sent only inside POST bodies, never in a URL.</div>
-      <button class="btn primary block" type="submit">Save and sync</button>
-    </form>
+    ${accountBlock(url, hasToken)}
 
     <h2>Data</h2>
     <div class="card">
@@ -1696,7 +1848,25 @@ document.addEventListener('click', async (ev) => {
       render();
       break;
     case 'force-sync':
-      await sync({ full: true, quiet: false });
+      if (isGoogle() && !G.savedToken()) await googleSignIn();
+      else await sync({ full: true, quiet: false });
+      break;
+    case 'sync-pill':
+      if (isDemo() || !isConfigured()) {
+        app.tab = 'settings';
+        render();
+      } else if (isGoogle() && !G.savedToken()) await googleSignIn();
+      else await sync({ full: true, quiet: false });
+      break;
+    case 'google-signin':
+      await googleSignIn();
+      break;
+    case 'google-signout':
+      await googleSignOut();
+      break;
+    case 'drive-backup':
+      if (!G.savedToken()) await googleSignIn();
+      await backupToDrive({ quiet: false });
       break;
     case 'backfill':
       await runBackfill();
@@ -1721,6 +1891,8 @@ document.addEventListener('click', async (ev) => {
 });
 
 async function wipeDevice() {
+  await G.signOut().catch(() => {});
+  await idb.del('local:db');
   await idb.del('state:live');
   await idb.del('state:demo');
   await idb.del('queue');
@@ -1860,10 +2032,6 @@ async function boot() {
   if (['now', 'spend', 'inbox', 'vault', 'settings'].includes(params.get('tab'))) app.tab = params.get('tab');
   if (params.get('demo') === '1' && !isDemo()) await setDemo(true);
   render();
-  if (!isDemo() && !isConfigured() && !localStorage.getItem('cb.prompted')) {
-    localStorage.setItem('cb.prompted', '1');
-    if (confirm('No backend configured yet. Load demo data so you can try CardBrain right away?')) await setDemo(true);
-  }
   sync();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

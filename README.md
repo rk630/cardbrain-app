@@ -8,17 +8,15 @@ send to Gmail, keeps a ledger in **your own** Google Sheet, and tells you which 
 
 ## How it works
 
-- The app here is public and holds no personal data. Card names, numbers, limits and statement days in this
-  repository are placeholders.
-- Each user has their own backend: a Google Apps Script project and Google Sheet **in their own Google account**,
-  reading **their own** Gmail. The app talks to it with a private address and token that stay on the user's phone.
-- Your cards are added in the app (**Settings → My cards**) and saved in your own Sheet.
+- Sign in with Google in the app. Your phone reads the bank alert e-mails in **your** Gmail directly from Google.
+- Your transactions stay **on your phone**, with a backup in a hidden CardBrain folder in **your own** Google Drive.
+  There is no CardBrain server or database.
+- Add your cards in **Settings → My cards**. Card names, numbers, limits and statement days in this repository are
+  placeholders.
 - Supported banks for e-mail alerts: Axis, SBI, HDFC and ICICI.
-- Updates: the app updates itself; close and reopen it to get a new version. Backend updates are installed by the
-  person who shared CardBrain with you, if you allowed it in step 2 of the setup.
+- The app updates itself: close and reopen it to get a new version.
 
 ## Privacy
 
-Nobody else receives your transactions, Sheet, address or token. If you allowed automatic backend updates, the
-person who shares CardBrain with you can change the code that runs in your account, so only allow it if you trust
-them. You can remove that access at any time at https://myaccount.google.com/permissions.
+Nobody else receives your e-mails or transactions. CardBrain only reads alert e-mails from the supported banks.
+You can remove its access at any time at https://myaccount.google.com/permissions.

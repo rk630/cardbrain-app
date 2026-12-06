@@ -27,7 +27,7 @@ export function healthReport(state, rules, { now = Date.now(), connected = true,
 
   // Backend
   if (demo) add('info', 'Demo mode', 'These checks are running on sample data.');
-  else if (!connected) add('bad', 'Not connected', 'Add the /exec URL and token in Settings.');
+  else if (!connected) add('bad', 'Not connected', 'Settings → Sign in with Google.');
   else {
     if (!state?.serverTime) add('warn', 'No sync yet', 'Tap Force sync now.');
     if (!state?.profile) add('bad', 'Card details not loaded', 'The backend is an older Code.gs. Wait for the automatic backend update, then tap Force sync now.');
@@ -37,7 +37,8 @@ export function healthReport(state, rules, { now = Date.now(), connected = true,
       add('warn', 'Backend is out of date', `Backend ${state?.backendVersion || 'unknown'}; this app expects ${EXPECTED_BACKEND}. Paste the latest Code.gs and deploy a new version.`);
     if (state?.lastIngestAt) {
       const mins = Math.round((n - toMs(state.lastIngestAt)) / 60000);
-      if (mins > 30) add('warn', `Gmail last checked ${mins} min ago`, 'The ingest trigger may have stopped. Check Triggers in Apps Script.');
+      if (mins > 30 && state?.mode === 'google') add('info', `Gmail last checked ${mins} min ago`, 'This phone reads Gmail while CardBrain is open. Tap the sync button at the top to check now.');
+      else if (mins > 30) add('warn', `Gmail last checked ${mins} min ago`, 'The ingest trigger may have stopped. Check Triggers in Apps Script.');
       else add('ok', `Gmail checked ${mins} min ago`);
     } else if (state?.serverTime) add('warn', 'Gmail has not been checked yet', 'Run Backfill 120 days.');
   }
