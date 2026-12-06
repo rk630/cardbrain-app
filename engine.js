@@ -158,6 +158,62 @@ export function statementInfo(account, now) {
   };
 }
 
+/**
+ * What is owed on a credit card right now.
+ * - Exact: the latest statement e-mail (last 50 days) gives the total due and due date.
+ * - Estimate: otherwise, the spend in the last closed statement cycle from your alerts (no spend = no bill).
+ * Payments seen in payment e-mails since the statement are subtracted; when they cover the bill it is paid.
+ * -> null (debit / unknown schedule with no statement) |
+ *    { status: 'due'|'paid'|'none', exact, duePaise, minDuePaise, paidPaise, outstandingPaise, dueDate, statementDate, statementKey, daysLeft }
+ */
+export function billStatus(state, rules, account, now) {
+  if (account.type !== 'credit') return null;
+  const nowMs = toMs(now);
+  const bills = (Array.isArray(state?.bills) ? state.bills : []).filter((b) => b && b.account_id === account.id);
+  const stmt = bills
+    .filter((b) => b.kind === 'statement' && Number.isFinite(Number(b.amount_paise)) && b.amount_paise !== '' && nowMs - toMs(b.received_at) <= 50 * DAY && toMs(b.received_at) <= nowMs)
+    .sort((a, b) => toMs(b.received_at) - toMs(a.received_at))[0];
+  const info = statementInfo(account, now);
+  let due;
+  let minDue = null;
+  let dueDate;
+  let statementDate;
+  let statementKey;
+  let exact;
+  if (stmt) {
+    exact = true;
+    due = Number(stmt.amount_paise);
+    minDue = stmt.min_due_paise === '' || stmt.min_due_paise == null ? null : Number(stmt.min_due_paise);
+    statementDate = ymdOf(toMs(stmt.received_at));
+    dueDate = stmt.due_date || (info && !info.pending ? info.dueDate : ymdOf(toMs(stmt.received_at) + (account.dueOffsetDays ?? 20) * DAY));
+    statementKey = `${account.id}|stmt-${statementDate}`;
+  } else {
+    if (!info || info.pending || !info.billed) return info && !info.pending ? { status: 'none', exact: false, ...info } : null;
+    exact = false;
+    const prev = previousRange('stmt_cycle', nowMs, account);
+    due = 0;
+    for (const t of (state?.txns || [])) {
+      if (!t || t.account_id !== account.id || t.status === 'declined' || t.status === 'deleted') continue;
+      const v = Number(t.amount_paise);
+      if (Number.isFinite(v) && t.amount_paise !== '' && inRange(t, prev) && normCategory(t.category) !== 'card_bill') due += v;
+    }
+    due = Math.max(0, due);
+    dueDate = info.dueDate;
+    statementDate = info.statementDate;
+    statementKey = info.statementKey;
+  }
+  const since = toMs(`${statementDate}T00:00:00+05:30`);
+  const paid = bills
+    .filter((b) => b.kind === 'payment' && toMs(b.received_at) >= since && toMs(b.received_at) <= nowMs)
+    .reduce((s, b) => s + (Number(b.amount_paise) || 0), 0);
+  const outstanding = Math.max(0, due - paid);
+  const p = istParts(nowMs);
+  const today = istDate(p.y, p.m, p.d).getTime();
+  const daysLeft = dueDate ? Math.round((toMs(`${dueDate}T00:00:00+05:30`) - today) / DAY) : null;
+  const status = due <= 0 ? 'none' : outstanding <= 100 ? 'paid' : 'due';
+  return { status, exact, duePaise: due, minDuePaise: minDue, paidPaise: paid, outstandingPaise: outstanding, dueDate, statementDate, statementKey, daysLeft };
+}
+
 /** Window a gate's progress accumulates in. A prior_3_months gate is fed by this month and the two before it. */
 function gateProgressRange(gate, now, account) {
   if (gate.period === 'prior_3_months') {
@@ -1033,6 +1089,7 @@ export function vaultSummary(state, rules, opts = {}) {
       cycle: { key: cycle.key, start: cycle.start.toISOString(), end: cycle.end.toISOString(), spendPaise: cycleSpend },
       stmtDay: account.stmtDay,
       statement: statementInfo(account, ctx.now),
+      bill: billStatus(state, rules, account, ctx.now),
       buckets,
       fee: { ...account.fee, yearKey: year.key, yearSpendPaise: yearSpend, progress: account.fee.waiverSpendPaise ? Math.min(1, yearSpend / account.fee.waiverSpendPaise) : 1 },
     };

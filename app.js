@@ -635,18 +635,19 @@ function viewNow() {
         ? `Every ₹100 via GPay/POS/online now unlocks ₹1 of the ${money(sm.S)} surplus (2% total).`
         : `super.money UPI still earns 3% on the next ${money(Math.round(sm.H / 0.03))} of spend.`;
   const paid = paidSet();
+  // A bill shows only while something is actually owed: nothing spent = no bill; payments from e-mail clear it.
   const dues = E.vaultSummary(st, app.rules, o)
-    .filter((a) => a.statement?.billed && a.statement.daysLeft <= DUE_SOON_DAYS && !paid.has(a.statement.statementKey))
-    .sort((a, b) => a.statement.daysLeft - b.statement.daysLeft);
+    .filter((a) => a.bill?.status === 'due' && a.bill.daysLeft != null && a.bill.daysLeft <= DUE_SOON_DAYS && !paid.has(a.bill.statementKey))
+    .sort((a, b) => a.bill.daysLeft - b.bill.daysLeft);
   const duesCard = dues.length
     ? `<h2>Bills due</h2><div class="card">${dues
         .map(
           (a) => `<div class="list-item" data-bank="${esc(a.bank)}">
             <span class="bank-dot"></span>
             <div class="grow"><strong>${esc(a.short)}</strong> <span class="last4 muted small">••${esc(a.last4[0])}</span>
-              <div class="small muted">Statement ${fmtYmd(a.statement.statementDate)} · pay by ${fmtYmd(a.statement.dueDate)}</div></div>
-            <span class="tag ${a.statement.daysLeft <= 2 ? 'bad' : 'warn'}">${dueText(a.statement.daysLeft)}</span>
-            <button class="btn sm" data-action="mark-paid" data-key="${esc(a.statement.statementKey)}">Paid</button>
+              <div class="small muted">Pay by ${fmtYmd(a.bill.dueDate)} · ${a.bill.exact ? 'from statement' : 'estimate from your alerts'}${a.bill.paidPaise > 0 ? ` · paid ${money(a.bill.paidPaise)}` : ''}</div></div>
+            <div style="text-align:right"><div class="num"><strong>${a.bill.exact ? '' : '≈'}${money(a.bill.outstandingPaise)}</strong></div><span class="tag ${a.bill.daysLeft <= 2 ? 'bad' : 'warn'}">${dueText(a.bill.daysLeft)}</span></div>
+            <button class="btn sm" data-action="mark-paid" data-key="${esc(a.bill.statementKey)}">Paid</button>
           </div>`,
         )
         .join('')}</div>`
@@ -1155,6 +1156,16 @@ async function restoreBackup(file) {
 
 function statementLine(a) {
   const s = a.statement;
+  const b = a.bill;
+  if (b && b.status !== 'none' && b.statementDate && (b.exact || !s?.pending)) {
+    const paidNow = b.status === 'paid' || paidSet().has(b.statementKey);
+    const amt = `${b.exact ? '' : '≈'}${money(b.duePaise)}`;
+    const tag = paidNow ? '<span class="tag good">paid</span>' : `<span class="tag ${b.daysLeft <= 2 ? 'bad' : b.daysLeft <= DUE_SOON_DAYS ? 'warn' : ''}">${dueText(b.daysLeft)}</span>`;
+    return `<div class="row between small"><span class="muted">Bill <strong class="num">${amt}</strong>${b.minDuePaise ? ` (min ${money(b.minDuePaise)})` : ''} · pay by <strong>${fmtYmd(b.dueDate)}</strong>${b.paidPaise > 0 && !paidNow ? ` · paid ${money(b.paidPaise)}` : ''}</span>${tag}</div>`;
+  }
+  if (b && b.status === 'none' && s && !s.pending) {
+    return `<div class="row between small"><span class="muted">No bill this cycle · next statement ${fmtYmd(s.nextStatementDate)} <span class="faint">(${ordinal(a.stmtDay)})</span></span></div>`;
+  }
   if (!s) return '';
   if (s.pending) return `<div class="small muted">First statement not generated yet · due ${s.dueOffsetDays} days after it</div>`;
   const paid = paidSet().has(s.statementKey);
