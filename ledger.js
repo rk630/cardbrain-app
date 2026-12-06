@@ -186,6 +186,55 @@ export function recentTxns(txns, limit = 5, now = Date.now()) {
     .slice(0, limit);
 }
 
+// ---------------------------------------------------------------- New Spend helpers
+
+/**
+ * Merchant choices for a category: curated names first (exact names the card rules use), then merchants
+ * you have actually paid in that category (most frequent first), then ones you added yourself.
+ * Case-insensitive de-duplication; the curated spelling wins.
+ */
+export function merchantSuggestions(txns, category, curated = [], custom = [], limit = 14) {
+  const out = [];
+  const seen = new Set();
+  const add = (name) => {
+    const n = String(name || '').trim();
+    if (!n || n.length > 40 || seen.has(n.toLowerCase())) return;
+    seen.add(n.toLowerCase());
+    out.push(n);
+  };
+  curated.forEach(add);
+  const freq = new Map();
+  for (const t of txns || []) {
+    if (!t || t.status === 'deleted' || normCategory(t.category) !== category) continue;
+    const m = String(t.merchant || '').trim();
+    // Skip raw bank strings (ALL CAPS with digits/stars) that never got a clean merchant name
+    if (!m || /[*#]|\d{4,}/.test(m)) continue;
+    freq.set(m, (freq.get(m) || 0) + 1);
+  }
+  [...freq.entries()].sort((a, b) => b[1] - a[1]).forEach(([m]) => add(m));
+  (custom || []).forEach(add);
+  return out.slice(0, Math.max(limit, curated.length + (custom || []).length));
+}
+
+/**
+ * A typical amount to preview recommendations before one is typed: the median of your positive spends at
+ * this merchant (3+ in 120 days), else in this category, else the fallback. Rounded to Rs 10.
+ */
+export function typicalAmount(txns, { category, merchant } = {}, now = Date.now(), fallbackPaise = 50000) {
+  const n = toMs(now);
+  const pick = (pred) =>
+    (txns || [])
+      .filter((t) => t && t.status !== 'declined' && t.status !== 'deleted' && Number(t.amount_paise) > 0 && n - toMs(t.txn_ts) <= 120 * DAY && pred(t))
+      .map((t) => Number(t.amount_paise))
+      .sort((a, b) => a - b);
+  const median = (xs) => xs[Math.floor((xs.length - 1) / 2)];
+  const lc = String(merchant || '').toLowerCase();
+  let xs = lc ? pick((t) => String(t.merchant || '').toLowerCase() === lc) : [];
+  if (xs.length < 3) xs = category ? pick((t) => normCategory(t.category) === category) : [];
+  const v = xs.length >= 3 ? median(xs) : fallbackPaise;
+  return Math.max(1000, Math.round(v / 1000) * 1000);
+}
+
 // ---------------------------------------------------------------- CSV
 
 const CSV_COLUMNS = ['date', 'time', 'merchant', 'merchant_raw', 'category', 'card', 'last4', 'channel', 'amount_inr', 'currency', 'fx_amount', 'status', 'source', 'note', 'txn_id'];

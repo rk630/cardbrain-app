@@ -30,6 +30,49 @@ const EXTRA_TILES = [
   { id: 'other_store', label: 'Other store', merchant: 'Store', category: 'shopping', mode: 'pos' },
 ];
 const ALL_TILES = [...E.NOW_TILES, ...EXTRA_TILES];
+
+/** Merchant choices per category. Names must match the card rules exactly (e.g. "BookMyShow", "Cult.fit"). */
+const CURATED_MERCHANTS = {
+  shopping: ['Amazon', 'Flipkart', 'Tata CLiQ', 'Croma', 'Reliance Digital', 'Meesho'],
+  apparel: ['Myntra', 'Ajio', 'Zara', 'H&M', 'Westside'],
+  groceries: ['Blinkit', 'Zepto', 'Instamart', 'BigBasket', 'JioMart', 'DMart', 'More'],
+  food_delivery: ['Swiggy', 'Zomato'],
+  dining: ['Restaurant', 'EazyDiner', 'magicpin', 'Cafe'],
+  movies: ['District', 'BookMyShow', 'PVR', 'INOX'],
+  travel: ['Cleartrip', 'MakeMyTrip', 'Goibibo', 'IndiGo', 'Air India'],
+  cab: ['Uber', 'Rapido', 'Ola'],
+  fuel: ['Fuel', 'IOCL', 'HPCL', 'BPCL'],
+  utilities: ['BESCOM', 'Electricity bill', 'Water bill', 'Gas bill'],
+  telecom: ['Airtel', 'Jio', 'Vi'],
+  insurance: ['PolicyBazaar', 'LIC'],
+  entertainment: ['Sony LIV', 'Netflix', 'Spotify', 'JioHotstar'],
+  fitness: ['Cult.fit'],
+  railways: ['IRCTC'],
+  jewellery: ['Tanishq', 'Malabar Gold', 'Vysyaraju Jewellers'],
+  health: ['Pharmacy', 'Apollo', 'Tata 1mg'],
+  transit_tolls: ['Metro', 'FASTag'],
+};
+const CUSTOM_MERCHANTS_KEY = 'cb.customMerchants';
+const customMerchants = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CUSTOM_MERCHANTS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+function rememberMerchant(category, name) {
+  const all = customMerchants();
+  const list = (all[category] || []).filter((m) => m.toLowerCase() !== name.toLowerCase());
+  all[category] = [name, ...list].slice(0, 20);
+  localStorage.setItem(CUSTOM_MERCHANTS_KEY, JSON.stringify(all));
+}
+const prettyCat = (c) => {
+  const s = String(c || 'other').replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+function merchantOptions(category) {
+  return L.merchantSuggestions(app.state.txns, category, CURATED_MERCHANTS[category] || [], customMerchants()[category] || []);
+}
 const MODES = [
   ['online', 'Online'],
   ['pos', 'Card in hand'],
@@ -303,6 +346,7 @@ async function runBackfill() {
 function defaultWizard(tile = E.NOW_TILES[0]) {
   return {
     tileId: tile.id,
+    customMerchant: false,
     merchant: tile.merchant,
     category: tile.category,
     mode: tile.mode,
@@ -318,16 +362,31 @@ function wizardSpend() {
   return { amountPaise: Math.round(parseFloat(w.amount || '0') * 100) || 0, merchant: w.merchant, category: w.category, mode: w.mode, forex: w.forex };
 }
 
+/** Typical spend for the chosen merchant/category, used to suggest a card before an amount is typed. */
+function previewAmount() {
+  const w = app.wizard;
+  const tile = ALL_TILES.find((t) => t.id === w.tileId);
+  return L.typicalAmount(app.state.txns, { category: w.category, merchant: w.merchant }, new Date(), tile?.amountPaise || 50000);
+}
+
 function wizardResult() {
   const spend = wizardSpend();
-  if (!spend.amountPaise) return null;
+  const preview = !spend.amountPaise;
+  if (preview) spend.amountPaise = previewAmount();
   const sales = {};
   for (const [bank, on] of Object.entries(app.wizard.sales)) if (on) sales[bank] = { capPaise: app.wizard.saleCapRs * 100 };
-  return E.rankCards(spend, engineState(), app.rules, opts({ sales }));
+  const res = E.rankCards(spend, engineState(), app.rules, opts({ sales }));
+  res.preview = preview;
+  return res;
 }
 
 async function logPayment(rank, channelOverride) {
   const res = wizardResult();
+  if (res.preview) {
+    toast('Enter the amount you paid first');
+    document.querySelector('.amount')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   const pick = res?.picks[rank - 1];
   if (!pick) return;
   const account = E.accountById(app.rules, pick.accountId);
@@ -345,8 +404,8 @@ async function logPayment(rank, channelOverride) {
     amount_paise: res.spend.amountPaise,
     currency: w.forex ? 'FX' : 'INR',
     fx_amount: null,
-    merchant: w.merchant,
-    merchant_raw: w.merchant,
+    merchant: w.merchant || prettyCat(w.category),
+    merchant_raw: w.merchant || prettyCat(w.category),
     category: w.category,
     channel,
     note: w.forex ? 'Forex: INR amount is an estimate' : '',
@@ -360,6 +419,7 @@ async function logPayment(rank, channelOverride) {
     app.state.benefits.push(use);
     enqueue('benefit', { benefit: use });
   }
+  if (w.customMerchant && w.merchant.trim()) rememberMerchant(w.category, w.merchant.trim());
   await saveState();
   toast(`Logged ${money(txn.amount_paise)} on ${account.short} ••${txn.card_last4}`);
   app.wizard.amount = '';
@@ -673,7 +733,9 @@ function pickPrimary(p, spend) {
     ${p.split?.second ? `<div class="alert">Split it: <strong class="num">${money(p.split.firstPaise)}</strong> on ${esc(p.name)} ••${esc(p.last4)} (cap runs out), then <strong class="num">${money(p.split.restPaise)}</strong> on ${esc(p.split.second.name)} ••${esc(p.split.second.last4)}.</div>` : ''}
     ${p.warnings.length ? `<div class="alert">${p.warnings.map(esc).join(' · ')}</div>` : ''}
     ${
-      isSm
+      !spend.amountPaise
+        ? `<button class="btn block" style="margin-top:14px" data-action="focus-amount">Enter the amount to log this payment</button>`
+        : isSm
         ? `<div class="btns">
             <button class="btn primary" data-action="paid" data-rank="1" data-channel="upi_supermoney">super.money App (3%)<br><small class="num">${money(smApp?.score ?? 0)}</small></button>
             <button class="btn" data-action="paid" data-rank="1" data-channel="${spend.mode === 'qr' ? 'upi_other' : spend.mode}">${otherLabel} (1%)<br><small class="num">${money(smOther?.score ?? 0)}</small></button>
@@ -684,7 +746,7 @@ function pickPrimary(p, spend) {
   </div>`;
 }
 
-function pickSecondary(p) {
+function pickSecondary(p, preview = false) {
   return `<div class="pickn" data-bank="${esc(p.bank)}">
     <span class="r">#${p.rank}</span>
     <div class="grow">
@@ -693,7 +755,7 @@ function pickSecondary(p) {
     </div>
     <div style="text-align:right">
       <div class="num"><strong>${money(p.score, { sign: p.score > 0 })}</strong></div>
-      <button class="btn sm ghost" data-action="paid" data-rank="${p.rank}">Paid</button>
+      ${preview ? '' : `<button class="btn sm ghost" data-action="paid" data-rank="${p.rank}">Paid</button>`}
     </div>
   </div>`;
 }
@@ -703,22 +765,40 @@ function viewSpend() {
   const res = wizardResult();
   const spend = wizardSpend();
   const tiles = ALL_TILES.map((t) => `<button class="tile mini ${w.tileId === t.id ? 'sel' : ''}" data-action="pick-tile" data-tile="${t.id}"><span class="t-name">${esc(t.label)}</span></button>`).join('');
-  const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === w.category ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
+  const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === w.category ? 'selected' : ''}>${esc(prettyCat(c))}</option>`).join('');
+  const mlist = merchantOptions(w.category);
+  if (w.merchant && !w.customMerchant && !mlist.some((m) => m.toLowerCase() === w.merchant.toLowerCase())) mlist.unshift(w.merchant);
+  const anyLabel = w.category === 'movies' ? 'Any (suggest the best platform)' : `Any ${prettyCat(w.category).toLowerCase()} merchant`;
+  const merchantSel = `<select data-input="merchantSel" aria-label="Merchant">
+      <option value="" ${!w.merchant && !w.customMerchant ? 'selected' : ''}>${esc(anyLabel)}</option>
+      ${mlist.map((m) => `<option value="${esc(m)}" ${!w.customMerchant && m.toLowerCase() === String(w.merchant).toLowerCase() ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+      <option value="__new" ${w.customMerchant ? 'selected' : ''}>＋ New merchant…</option>
+    </select>`;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => `<button data-action="key" data-key="${k}">${k}</button>`).join('');
   const banks = (app.rules.instantSale?.banks || []).map((b) => `<button class="chip ${w.sales[b] ? 'on' : ''}" data-action="sale" data-bank="${b}">${b} 10%</button>`).join('');
-  let results = `<p class="empty">Enter an amount to see the best card.</p>`;
-  if (res) {
-    const [first, ...rest] = res.picks;
-    results = first ? pickPrimary(first, spend) + `<div style="margin-top:10px">${rest.slice(0, 2).map(pickSecondary).join('')}</div>` : `<p class="empty">No card can take this payment.</p>`;
-    if (res.picks.length > 3) results += `<details style="margin-top:8px"><summary>All ${res.picks.length} cards</summary><div style="margin-top:6px">${res.picks.slice(3).map(pickSecondary).join('')}</div></details>`;
-  }
+  const [first, ...rest] = res.picks;
+  let results = first
+    ? pickPrimary(first, spend) + `<div style="margin-top:10px">${rest.slice(0, 2).map((p) => pickSecondary(p, res.preview)).join('')}</div>`
+    : `<p class="empty">No card can take this payment.</p>`;
+  if (res.picks.length > 3) results += `<details style="margin-top:8px"><summary>All ${res.picks.length} cards</summary><div style="margin-top:6px">${res.picks.slice(3).map((p) => pickSecondary(p, res.preview)).join('')}</div></details>`;
+  const bestBar = first
+    ? `<button class="bestbar" data-action="scroll-reco" data-bank="${esc(first.bank)}">
+        <span class="bank-dot"></span>
+        <span class="grow ellipsis"><span class="muted">Best:</span> <strong>${esc(first.platform && first.ladderStep < 4 ? first.platform + ' · ' : '')}${esc(first.name)}</strong> <span class="last4">••${esc(first.last4)}</span></span>
+        <span class="num"><strong>${money(first.score, { sign: first.score > 0 })}</strong> <span class="muted">${pctTxt(first.effRate)}</span></span>
+      </button>`
+    : '';
+  const recoNote = res.preview
+    ? `<div class="small muted" style="margin:-4px 2px 10px">For a typical ${money(res.spend.amountPaise)} here. Type your amount for exact numbers.</div>`
+    : '';
   return `<div class="split"><div class="split-main">
     <h2>Where are you paying?</h2>
     <div class="strip">${tiles}</div>
-    <div class="row" style="margin-top:10px; gap:8px">
-      <label class="field grow"><span>Merchant</span><input type="text" data-input="merchant" value="${esc(w.merchant)}" maxlength="60"></label>
+    <div class="row" style="margin-top:10px; gap:8px; align-items:flex-end">
       <label class="field" style="width:42%"><span>Category</span><select data-input="category">${cats}</select></label>
+      <label class="field grow"><span>Merchant</span>${merchantSel}</label>
     </div>
+    ${w.customMerchant ? `<label class="field" style="margin-top:8px"><span>New merchant name</span><input type="text" data-input="merchant" value="${esc(w.merchant)}" maxlength="40" placeholder="e.g. Cinepolis" autocomplete="off"></label>` : ''}
 
     <h2>How</h2>
     <div class="seg">${MODES.map(([m, l]) => `<button class="${w.mode === m ? 'on' : ''}" data-action="mode" data-mode="${m}">${l}</button>`).join('')}</div>
@@ -728,11 +808,13 @@ function viewSpend() {
     </div>
     ${Object.values(w.sales).some(Boolean) ? `<label class="field" style="margin-top:8px"><span>Sale cap per transaction (₹)</span><input type="number" inputmode="numeric" min="0" data-input="saleCap" value="${w.saleCapRs}"></label>` : ''}
 
-    <div class="amount num"><span class="cur">₹</span>${esc(groupAmount(w.amount))}</div>
+    <div class="amount num ${w.amount ? '' : 'placeholder'}"><span class="cur">₹</span>${esc(w.amount ? groupAmount(w.amount) : groupAmount(String(res.spend.amountPaise / 100)))}</div>
+    ${bestBar}
     <div class="chips" style="justify-content:center; margin-bottom:8px">${[100, 500, 1000, 2000, 5000].map((v) => `<button class="chip" data-action="quick" data-v="${v}">₹${v.toLocaleString('en-IN')}</button>`).join('')}</div>
     <div class="keypad">${keys}</div>
     </div><div class="split-side">
-    <h2>Recommendation</h2>
+    <h2 id="reco">${res.preview ? 'Suggested card' : 'Recommendation'}</h2>
+    ${recoNote}
     ${results}
     </div></div>`;
 }
@@ -1236,7 +1318,7 @@ document.addEventListener('click', async (ev) => {
     }
     case 'pick-tile': {
       const t = ALL_TILES.find((x) => x.id === el.dataset.tile);
-      Object.assign(w, { tileId: t.id, merchant: t.merchant, category: t.category, mode: t.mode, forex: !!t.forex });
+      Object.assign(w, { tileId: t.id, merchant: t.merchant, category: t.category, mode: t.mode, forex: !!t.forex, customMerchant: false });
       render();
       break;
     }
@@ -1381,6 +1463,13 @@ document.addEventListener('click', async (ev) => {
     case 'backup':
       exportBackup();
       break;
+    case 'focus-amount':
+      document.querySelector('.amount')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('Tap the amount on the keypad');
+      break;
+    case 'scroll-reco':
+      document.getElementById('reco')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      break;
     case 'copy-error':
       await copyText(`CardBrain error (rules ${app.rules?.version}, backend ${app.state.backendVersion || '?'})\n${app.lastRenderError || ''}`, 'Error copied');
       break;
@@ -1506,8 +1595,30 @@ document.addEventListener('change', async (ev) => {
     toast('Saved');
     return;
   }
+  if (el.dataset.input === 'merchantSel') {
+    const w = app.wizard;
+    w.tileId = null;
+    if (el.value === '__new') {
+      w.customMerchant = true;
+      w.merchant = '';
+      render();
+      document.querySelector('[data-input="merchant"]')?.focus();
+    } else {
+      w.customMerchant = false;
+      w.merchant = el.value;
+      render();
+    }
+    return;
+  }
   if (el.dataset.input === 'category') {
-    app.wizard.category = el.value;
+    const w = app.wizard;
+    w.category = el.value;
+    w.tileId = null;
+    // Keep the merchant only if it belongs to the new category
+    if (w.customMerchant || !merchantOptions(w.category).some((m) => m.toLowerCase() === String(w.merchant).toLowerCase())) {
+      w.merchant = '';
+      w.customMerchant = false;
+    }
     render();
   } else if (el.dataset.input === 'saleCap') {
     render();
