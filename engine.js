@@ -222,11 +222,34 @@ export function liveTxns(state) {
   );
 }
 
+/** Common category spellings mapped to rulebook names (kept identical to CATEGORY_ALIASES in Code.gs). */
+export const CATEGORY_ALIASES = {
+  grocery: 'groceries', supermarket: 'groceries', quick_commerce: 'groceries',
+  food: 'food_delivery', fooddelivery: 'food_delivery', food_order: 'food_delivery',
+  restaurant: 'dining', restaurants: 'dining', eating_out: 'dining',
+  movie: 'movies', cinema: 'movies',
+  utility: 'utilities', bills: 'utilities', bill: 'utilities', electricity: 'utilities',
+  mobile: 'telecom', recharge: 'telecom', phone: 'telecom', internet: 'telecom',
+  taxi: 'cab', cabs: 'cab', ride: 'cab', rides: 'cab',
+  jewelry: 'jewellery', petrol: 'fuel', gas: 'fuel',
+  train: 'railways', rail: 'railways', irctc: 'railways', toll: 'transit_tolls', tolls: 'transit_tolls', metro: 'transit_tolls',
+  clothing: 'apparel', fashion: 'apparel', medical: 'health', pharmacy: 'health', gym: 'fitness',
+  ott: 'entertainment', subscription: 'entertainment', government: 'govt', tax: 'govt',
+  giftcard: 'gift_card', gift_cards: 'gift_card', credit_card_bill: 'card_bill', cc_bill: 'card_bill',
+};
+
+/** "Food Delivery" / "food-delivery" / "Grocery" -> "food_delivery" / "groceries". */
+export function normCategory(c) {
+  const s = String(c ?? '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!s) return 'other';
+  return CATEGORY_ALIASES[s] || s;
+}
+
 export function txnSpend(t) {
   return {
     amountPaise: Number(t.amount_paise),
     merchant: t.merchant || '',
-    category: t.category || 'other',
+    category: normCategory(t.category),
     channel: t.channel || 'pos',
     forex: !!t.currency && t.currency !== 'INR',
   };
@@ -241,7 +264,7 @@ export function normalizeSpend(s) {
   return {
     amountPaise: Math.round(Number(s.amountPaise) || 0),
     merchant: s.merchant || '',
-    category: s.category || 'other',
+    category: normCategory(s.category),
     mode: s.mode || 'online',
     channel: s.channel,
     forex: !!s.forex,
@@ -419,7 +442,7 @@ function axisSmFromCtx(ctx) {
     if (!inRange(t, range)) continue;
     const A = Number(t.amount_paise);
     if (Math.abs(A) < u.minTxnPaise) continue; // under Rs 100 earns 0 and adds 0 to O
-    if (excl.includes(t.category)) continue;
+    if (excl.includes(normCategory(t.category))) continue;
     if (t.channel === 'upi_supermoney' || t.channel === 'upi_unknown') {
       M += A;
       if (t.channel === 'upi_unknown') {
@@ -504,7 +527,7 @@ function availFromCtx(ctx, account) {
 function monthCategorySpend(ctx, account, category) {
   const r = periodRange('cal_month', ctx.now, account);
   let sum = 0;
-  for (const t of ctx.txnsFor(account.id)) if (t.category === category && inRange(t, r)) sum += Number(t.amount_paise);
+  for (const t of ctx.txnsFor(account.id)) if (normCategory(t.category) === category && inRange(t, r)) sum += Number(t.amount_paise);
   return sum;
 }
 
@@ -927,7 +950,7 @@ export function vaultSummary(state, rules, opts = {}) {
     for (const t of ctx.txnsFor(account.id)) {
       const A = Number(t.amount_paise);
       if (inRange(t, cycle)) cycleSpend += A;
-      if (inRange(t, year) && t.category !== 'card_bill') yearSpend += A;
+      if (inRange(t, year) && normCategory(t.category) !== 'card_bill') yearSpend += A;
     }
     const buckets = account.buckets
       .filter((b) => b.capPaise)

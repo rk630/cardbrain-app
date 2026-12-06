@@ -144,6 +144,18 @@ export function makeDemoState(now, rules) {
     monthly: [],
     merchantRules: [],
     config: { active_gates: ['hdfc_dc_lounge'], gate_values: { hdfc_dc_lounge: 100000 } },
-    inbox: { unparsedCount: 1 },
+    inbox: {
+      unparsedCount: 1,
+      unparsed: [
+        {
+          message_id: 'demo-unparsed-1',
+          received_at: new Date(nowMs - 26 * 3600000).toISOString(),
+          from: 'alerts@example.bank.in',
+          subject: 'Transaction update on your card',
+          snippet: 'Dear Customer, INR 1,249.00 was charged on card XX0000 at SAMPLE MERCHANT on 05-12-2026 18:40. Avl Lmt INR 41,000.00',
+          reason: 'no_pattern',
+        },
+      ],
+    },
   };
 }

@@ -1,7 +1,7 @@
 // Ledger tools: search and filters, day grouping, CSV export and JSON backup/restore.
 // Pure functions (no DOM, no clock reads): callers pass `now` and the rulebook.
 
-import { istParts, istDate, toMs, periodRange, accountById } from './engine.js';
+import { istParts, istDate, toMs, periodRange, accountById, normCategory } from './engine.js';
 
 const DAY = 86400000;
 const pad = (n) => String(n).padStart(2, '0');
@@ -75,7 +75,7 @@ export function filterTxns(txns, rules, f = {}, now = Date.now()) {
     if (t.status === 'deleted') continue;
     if (status !== 'all' && (t.status || 'confirmed') !== status) continue;
     if (f.accountId && t.account_id !== f.accountId) continue;
-    if (f.category && t.category !== f.category) continue;
+    if (f.category && normCategory(t.category) !== f.category) continue;
     const ms = toMs(t.txn_ts);
     if (!(ms >= lo && ms < hi)) continue;
     const amt = t.amount_paise === '' || t.amount_paise == null ? null : Number(t.amount_paise);
@@ -158,7 +158,7 @@ export function toCsv(rows, rules) {
       time: `${pad(p.hh)}:${pad(p.mi)}`,
       merchant: t.merchant || '',
       merchant_raw: t.merchant_raw || '',
-      category: t.category || '',
+      category: normCategory(t.category),
       card: accountById(rules, t.account_id)?.short || t.account_id,
       last4: t.card_last4 || '',
       channel: t.channel || '',

@@ -394,6 +394,20 @@
     .file-btn { display: block; text-align: center; cursor: pointer; }
     .nav-wide, .nav-desktop { display: none !important; }
 
+    /* ================= HEALTH CHECK ================= */
+    .hc { display: flex; gap: 11px; padding: 10px 0; align-items: flex-start; }
+    .hc + .hc { border-top: 1px solid var(--glass-line-soft); }
+    .hc-ic { width: 20px; height: 20px; flex: none; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+    .hc-ok .hc-ic { color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+    .hc-info .hc-ic { color: var(--text); background: var(--glass-strong); }
+    .hc-warn .hc-ic { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+    .hc-bad .hc-ic { color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, transparent); }
+    .hc-cards { margin-top: 8px; border-top: 1px solid var(--glass-line-soft); padding-top: 8px; }
+    .hc-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 30px 38px 56px 34px; gap: 8px; align-items: center; font-size: 12.5px; padding: 6px 0; }
+    .hc-row > span:nth-child(n + 3) { text-align: right; }
+    .hc-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .redacted { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-word; margin-top: 4px; }
+
     /* ================= DESKTOP / WIDE SCREENS ================= */
     .cols > section, .split > div { min-width: 0; }
     @media (min-width: 900px) {

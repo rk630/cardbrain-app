@@ -4,6 +4,7 @@
 import * as E from './engine.js';
 import * as L from './ledger.js';
 import * as Lock from './lock.js';
+import * as H from './health.js';
 import { makeDemoState } from './demo-data.js';
 
 const LS = { url: 'cb.execUrl', token: 'cb.token', demo: 'cb.demo', config: 'cb.localConfig', cycleClose: 'cb.lastCycleClose', paid: 'cb.paidStatements' };
@@ -235,6 +236,7 @@ function mergeState(j) {
     serverTime: j.serverTime,
     schemaVersion: j.schemaVersion,
     profile: j.profile || s.profile || null,
+    backendVersion: j.backendVersion || null,
   });
 }
 
@@ -699,6 +701,27 @@ function viewSpend() {
     </div></div>`;
 }
 
+function unparsedList() {
+  const list = app.state.inbox?.unparsed || [];
+  if (!list.length) return '';
+  return `<div class="card" style="margin-bottom:12px">
+    ${list
+      .map(
+        (u, i) => `<div class="list-item" style="align-items:flex-start">
+          <div class="grow">
+            <div class="ellipsis"><strong>${esc(u.subject || '(no subject)')}</strong></div>
+            <div class="small muted">${esc(u.from)} · ${u.received_at ? fmtDateTime(u.received_at) : ''} · ${esc(u.reason)}</div>
+            <div class="small faint redacted">${esc(H.redactAlert(u.snippet).slice(0, 220))}…</div>
+          </div>
+          <button class="btn sm" data-action="copy-unparsed" data-i="${i}">Copy</button>
+        </div>`,
+      )
+      .join('')}
+    <button class="btn sm block" style="margin-top:8px" data-action="copy-unparsed-all">Copy all ${list.length} (redacted)</button>
+    <div class="small faint" style="margin-top:6px">Copies replace every digit with # and hide e-mail/UPI names, so they're safe to share for a parser fix.</div>
+  </div>`;
+}
+
 function viewInbox() {
   const ib = E.inboxItems(app.state, app.rules, opts());
   const untagged = ib.untagged
@@ -729,6 +752,7 @@ function viewInbox() {
     <h2>Pending over 24 hours (${ib.stale.length})</h2>
     <div class="card">${stale || '<p class="empty">No stale logs.</p>'}</div>
     <h2>Unparsed emails</h2>
+    ${unparsedList()}
     <div class="card"><div class="row between"><span>${ib.unparsedCount ? `${ib.unparsedCount} alert email(s) could not be read.` : 'Every alert email was read.'}</span>${ib.unparsedCount ? '<span class="tag warn">check Sheet</span>' : ''}</div>
       <div class="small muted" style="margin-top:6px">Open the <em>Unparsed</em> tab in the CardBrain Ledger sheet to see them.</div></div>
     <h2>Paste a bank SMS</h2>
@@ -736,6 +760,50 @@ function viewInbox() {
       <textarea rows="3" data-input="sms" placeholder="Paste a card alert SMS to add it" ${isDemo() || !isConfigured() ? 'disabled' : ''}></textarea>
       <button class="btn block" data-action="sms" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Send SMS to ledger</button>
     </div>`;
+}
+
+// ------------------------------------------------------------------ settings: health check
+
+const HC_ICON = { ok: '✓', info: 'i', warn: '!', bad: '×' };
+
+function healthNow() {
+  return H.healthReport(app.state, app.rules, { now: Date.now(), connected: isConfigured(), demo: isDemo() });
+}
+
+function healthBlock() {
+  const rep = healthNow();
+  const rows = rep.cards
+    .map(
+      (c) => `<div class="hc-row" data-bank="${esc(c.bank)}"><span class="bank-dot"></span><span class="grow ellipsis">${esc(c.short)}</span>
+        <span class="num">${c.alerts30}</span><span class="num">${c.alerts120}</span><span>${c.lastAlert ? fmtDate(c.lastAlert) : '—'}</span><span>${c.availKnown ? '✓' : '—'}</span></div>`,
+    )
+    .join('');
+  return `<h2>Health check</h2>
+    <div class="card health">
+      ${rep.items.map((i) => `<div class="hc hc-${i.level}"><span class="hc-ic" aria-hidden="true">${HC_ICON[i.level]}</span><div class="grow"><div>${esc(i.title)}</div>${i.detail ? `<div class="small muted">${esc(i.detail)}</div>` : ''}</div></div>`).join('')}
+      <details class="hc-cards"><summary>Alerts per card</summary>
+        <div class="hc-row hc-head"><span></span><span class="grow">Card</span><span>30d</span><span>120d</span><span>Last</span><span>Limit</span></div>
+        ${rows}
+      </details>
+      <div class="btns"><button class="btn sm" data-action="copy-health">Copy report</button><button class="btn sm" data-action="force-sync" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Re-check</button></div>
+      <div class="small faint" style="margin-top:8px">The copied report has counts and card names only: no amounts, card numbers or merchants.</div>
+    </div>`;
+}
+
+async function copyText(text, msg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(msg);
+  } catch {
+    // Clipboard blocked: show the text so it can be copied by hand
+    const w = window.open('', '_blank');
+    if (w) w.document.body.innerText = text;
+    else toast('Copy failed');
+  }
+}
+
+function unparsedText(u) {
+  return H.redactAlert(`From: ${u.from}\nSubject: ${u.subject}\nReason: ${u.reason}\n${u.snippet}`);
 }
 
 // ------------------------------------------------------------------ settings: security
@@ -807,13 +875,13 @@ function txnRow(t) {
   const amt = t.amount_paise === '' || t.amount_paise == null ? null : Number(t.amount_paise);
   const open = app.openTxn === t.txn_id;
   const status = t.status || 'confirmed';
-  const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === t.category ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
+  const cats = app.rules.categories.map((c) => `<option value="${c}" ${c === E.normCategory(t.category) ? 'selected' : ''}>${c.replace(/_/g, ' ')}</option>`).join('');
   return `<div class="txn ${open ? 'open' : ''} ${status === 'declined' ? 'declined' : ''}" data-bank="${esc(acct?.bank || '')}">
     <button class="txn-main" data-action="txn-open" data-id="${esc(t.txn_id)}" aria-expanded="${open}">
       <span class="txn-ic">${esc((t.merchant || t.merchant_raw || '?').trim().charAt(0).toUpperCase())}</span>
       <span class="grow">
         <span class="txn-name ellipsis">${esc(t.merchant || t.merchant_raw || 'Unknown')}</span>
-        <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc((t.category || 'other').replace(/_/g, ' '))}</span>
+        <span class="txn-sub ellipsis"><span class="bank-dot"></span>${esc(acct?.short || t.account_id)} <span class="last4">••${esc(t.card_last4 || '')}</span> · ${esc(E.normCategory(t.category).replace(/_/g, ' '))}</span>
       </span>
       <span class="txn-right">${status !== 'confirmed' ? `<span class="tag ${status === 'pending' ? 'warn' : 'bad'}">${status}</span>` : ''}<span class="txn-amt num ${amt != null && amt < 0 ? 'pos' : ''}">${amt == null ? `${esc(t.currency || '')} ${t.fx_amount != null ? (Number(t.fx_amount) / 100).toFixed(2) : ''}` : money(-amt, { sign: amt < 0 })}</span></span>
     </button>
@@ -1026,6 +1094,7 @@ function viewSettings() {
     ['frost', 'Frost'],
   ];
   return `<div class="cols settings-cols"><section>
+    ${healthBlock()}
     <h2>Appearance</h2>
     <div class="card">
       <div class="swatches" role="radiogroup" aria-label="Theme">
@@ -1241,6 +1310,17 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'backup':
       exportBackup();
+      break;
+    case 'copy-health':
+      await copyText(H.reportText(healthNow(), { appVersion: app.rules.version, backendVersion: app.state.backendVersion }), 'Health report copied');
+      break;
+    case 'copy-unparsed': {
+      const u = (app.state.inbox?.unparsed || [])[Number(el.dataset.i)];
+      if (u) await copyText(unparsedText(u), 'Copied (digits hidden)');
+      break;
+    }
+    case 'copy-unparsed-all':
+      await copyText((app.state.inbox?.unparsed || []).map(unparsedText).join('\n\n-----\n\n'), 'Copied all (digits hidden)');
       break;
     case 'mark-paid': {
       const set = paidSet();
