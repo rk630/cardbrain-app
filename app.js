@@ -730,6 +730,7 @@ function pickPrimary(p, spend) {
     ${p.capLeftAfter != null && p.capPaise ? `<div class="small muted num" style="margin-top:4px">Cap left after: ${money(p.capLeftAfter)} of ${money(p.capPaise)}</div>` : ''}
     <div class="reason">${esc(p.reason)}</div>
     ${p.platform && p.ladderStep ? `<div class="alert info">Book on <strong>${esc(p.platform)}</strong> (movie ladder step ${p.ladderStep}).</div>` : ''}
+    ${p.benefitId ? `<button class="btn sm ghost block" style="margin-top:8px" data-action="benefit-used" data-benefit="${esc(p.benefitId)}" data-account="${esc(p.accountId)}">Already used ${esc(p.benefitLabel || 'this offer')} this month? Skip it</button>` : ''}
     ${p.split?.second ? `<div class="alert">Split it: <strong class="num">${money(p.split.firstPaise)}</strong> on ${esc(p.name)} ••${esc(p.last4)} (cap runs out), then <strong class="num">${money(p.split.restPaise)}</strong> on ${esc(p.split.second.name)} ••${esc(p.split.second.last4)}.</div>` : ''}
     ${p.warnings.length ? `<div class="alert">${p.warnings.map(esc).join(' · ')}</div>` : ''}
     ${
@@ -788,6 +789,18 @@ function viewSpend() {
         <span class="num"><strong>${money(first.score, { sign: first.score > 0 })}</strong> <span class="muted">${pctTxt(first.effRate)}</span></span>
       </button>`
     : '';
+  if (res.ladder) {
+    const st = (s) => (s.eligible ? '<span class="tag good">available</span>' : `<span class="tag">${esc(s.why)}</span>`);
+    results += `<div class="card ladder" style="margin-top:12px">
+      <div class="small muted" style="margin-bottom:6px">Movie offers this month, in the order CardBrain tries them</div>
+      ${res.ladder
+        .map((s) => {
+          const acct = s.accountId ? E.accountById(app.rules, s.accountId) : null;
+          return `<div class="ladder-row"><span class="ladder-n">${s.step}</span><div class="grow"><div>${esc(s.label)}</div><div class="small muted">${esc(acct ? `${acct.short} ••${acct.last4[0]}` : '')}${s.platform ? ` · ${esc(s.platform)}` : ''}</div></div>${st(s)}</div>`;
+        })
+        .join('')}
+    </div>`;
+  }
   const recoNote = res.preview
     ? `<div class="small muted" style="margin:-4px 2px 10px">For a typical ${money(res.spend.amountPaise)} here. Type your amount for exact numbers.</div>`
     : '';
@@ -1181,7 +1194,7 @@ function viewVault() {
           <div class="chips">${[...a.last4, ...a.aliases].map((l) => `<button class="chip" data-action="copy" data-v="${esc(l)}" title="Copy last 4">••<span class="last4">${esc(l)}</span> ⧉</button>`).join('')}${a.expirySoon ? `<span class="tag ${a.expiresInDays < 90 ? 'bad' : 'warn'}" style="align-self:center">expires in ${Math.max(0, Math.round(a.expiresInDays / 30))} mo</span>` : ''}</div>
           ${
             a.limitPaise
-              ? `<div><div class="row between small"><span class="muted">Available${poolNote}</span><span class="num">${a.avail ? money(a.avail.availPaise) : '—'} / ${money(a.limitPaise)}</span></div>${availFrac != null ? bar(availFrac, availFrac < 0.2 ? 'bad' : '') : ''}${a.avail ? `<div class="small faint">as of ${fmtDateTime(a.avail.asOf)}</div>` : ''}</div>`
+              ? `<div><div class="row between small"><span class="muted">Available${poolNote}</span><span class="num">${a.avail ? `${a.avail.estimated ? '≈' : ''}${money(a.avail.availPaise)}` : '—'} / ${money(a.limitPaise)}</span></div>${availFrac != null ? bar(availFrac, availFrac < 0.2 ? 'bad' : '') : ''}${a.avail ? `<div class="small faint">${a.avail.estimated ? 'estimated: limit minus spends since the last statement (and the last bill until its due date)' : `as of ${fmtDateTime(a.avail.asOf)}`}</div>` : ''}</div>`
               : a.dailyLimits
                 ? `<div class="small muted num">Daily limits: ATM ${money(a.dailyLimits.atmPaise)} · POS ${money(a.dailyLimits.posPaise)}</div>`
                 : ''
@@ -1463,6 +1476,16 @@ document.addEventListener('click', async (ev) => {
     case 'backup':
       exportBackup();
       break;
+    case 'benefit-used': {
+      const use = { use_id: uuid(), benefit_id: el.dataset.benefit, account_id: el.dataset.account, ts: new Date().toISOString(), value_paise: 0, note: 'marked as already used' };
+      app.state.benefits = [...(Array.isArray(app.state.benefits) ? app.state.benefits : []), use];
+      enqueue('benefit', { benefit: use });
+      await saveState();
+      toast('Marked as used. Showing the next best card.');
+      render();
+      sync();
+      break;
+    }
     case 'focus-amount':
       document.querySelector('.amount')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast('Tap the amount on the keypad');

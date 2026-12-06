@@ -515,7 +515,7 @@ function availFromCtx(ctx, account) {
       if (!latest || toMs(t.txn_ts) > toMs(latest.txn_ts)) latest = t;
     }
   }
-  if (!latest) return null;
+  if (!latest) return estimateAvail(ctx, account, poolIds);
   let avail = Number(latest.avail_limit_paise);
   const asOf = toMs(latest.txn_ts);
   for (const id of poolIds) {
@@ -523,7 +523,30 @@ function availFromCtx(ctx, account) {
       if (t.status === 'pending' && toMs(t.txn_ts) > asOf) avail -= Number(t.amount_paise);
     }
   }
-  return { availPaise: avail, asOf: new Date(asOf).toISOString() };
+  return { availPaise: avail, asOf: new Date(asOf).toISOString(), estimated: false };
+}
+
+/**
+ * For banks whose alerts never carry the available limit (SBI, HDFC): limit minus spend since the last
+ * statement, plus the last statement's spend while its due date has not passed (assumed unpaid until then).
+ * Clearly an estimate: used for warnings, never to hide a card.
+ */
+function estimateAvail(ctx, account, poolIds) {
+  const pool = ctx.rules.limitPools?.[account.limitPool];
+  if (!pool?.limitPaise) return null;
+  let used = 0;
+  for (const id of poolIds) {
+    const a = accountById(ctx.rules, id);
+    const cur = periodRange('stmt_cycle', ctx.now, a);
+    const info = statementInfo(a, ctx.now);
+    const from = info && !info.pending && info.billed ? previousRange('stmt_cycle', ctx.now, a).start.getTime() : cur.start.getTime();
+    for (const t of ctx.txnsFor(id)) {
+      const ms = toMs(t.txn_ts);
+      const v = Number(t.amount_paise);
+      if (ms >= from && ms <= ctx.now && Number.isFinite(v) && normCategory(t.category) !== 'card_bill') used += v;
+    }
+  }
+  return { availPaise: pool.limitPaise - Math.max(0, used), asOf: new Date(ctx.now).toISOString(), estimated: true };
 }
 
 function monthCategorySpend(ctx, account, category) {
@@ -587,10 +610,31 @@ function gateProgressCtx(ctx, gate) {
   return { P, N, T: gate.targetPaise, range };
 }
 
+/**
+ * Uses of a monthly benefit this calendar month: the larger of the uses you recorded (tapping "I paid with
+ * this" or "already used") and the payments seen on that card at that platform. Taking the larger avoids
+ * double counting a payment that was also recorded, and still catches bookings made outside the app.
+ */
+export function benefitUsesThisMonth(state, rules, benefitId, now) {
+  const r = periodRange('cal_month', now);
+  const recorded = (Array.isArray(state?.benefits) ? state.benefits : []).filter((u) => u && u.benefit_id === benefitId && inRange({ txn_ts: u.ts }, r)).length;
+  const b = (rules.benefits || []).find((x) => x.id === benefitId);
+  if (!b) return recorded;
+  const names = (b.platform ? [b.platform] : b.merchants || []).map((m) => String(m).toLowerCase());
+  if (!names.length) return recorded;
+  const minPaise = b.minTxnPaise || 1;
+  const seen = (Array.isArray(state?.txns) ? state.txns : []).filter((t) => {
+    if (!t || t.account_id !== b.accountId || t.status === 'declined' || t.status === 'deleted') return false;
+    if (!(Number(t.amount_paise) >= minPaise) || !inRange(t, r)) return false;
+    const m = String(t.merchant || '').toLowerCase();
+    const raw = String(t.merchant_raw || '').toLowerCase();
+    return names.some((n) => m === n || raw.includes(n.replace(/\s+/g, '')) || raw.includes(n));
+  }).length;
+  return Math.max(recorded, seen);
+}
+
 function benefitUses(ctx, benefitId) {
-  const r = periodRange('cal_month', ctx.now);
-  const uses = Array.isArray(ctx.state.benefits) ? ctx.state.benefits : [];
-  return uses.filter((u) => u && u.benefit_id === benefitId && inRange({ txn_ts: u.ts }, r)).length;
+  return benefitUsesThisMonth(ctx.state, ctx.rules, benefitId, ctx.now);
 }
 
 // ---------------------------------------------------------------- scoring
@@ -719,7 +763,13 @@ function scoreRoute(ctx, account, spend) {
 
   // Risk: decline risk near the available limit
   const avail = availFromCtx(ctx, account);
-  if (avail) {
+  if (avail && avail.estimated) {
+    r.availEstimated = avail.availPaise;
+    if (A > avail.availPaise) {
+      r.cRisk = pct(A, 0.01);
+      r.warnings.push(`May exceed limit (≈${formatINR(avail.availPaise)} available, estimated)`);
+    }
+  } else if (avail) {
     if (A > avail.availPaise) {
       r.eligible = false;
       r.warnings.push(`Over available limit (${formatINR(avail.availPaise)})`);
