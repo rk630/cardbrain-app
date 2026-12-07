@@ -1419,7 +1419,7 @@ function viewVault() {
 const BANKS = [
   ['HDFC', 'HDFC Bank'], ['SBI', 'SBI Card'], ['ICICI', 'ICICI Bank'], ['AXIS', 'Axis Bank'], ['KOTAK', 'Kotak Mahindra'],
   ['IDFC', 'IDFC FIRST'], ['AU', 'AU Bank'], ['INDUSIND', 'IndusInd'], ['AMEX', 'American Express'], ['HSBC', 'HSBC'],
-  ['SC', 'Standard Chartered'], ['YES', 'YES Bank'], ['RBL', 'RBL Bank'], ['FEDERAL', 'Federal Bank'], ['BOB', 'Bank of Baroda'], ['ONECARD', 'OneCard'],
+  ['SC', 'Standard Chartered'], ['YES', 'YES Bank'], ['RBL', 'RBL Bank'], ['FEDERAL', 'Federal Bank'], ['BOB', 'Bank of Baroda'], ['PNB', 'Punjab National Bank'], ['UNION', 'Union Bank of India'], ['ONECARD', 'OneCard'],
 ];
 const ALERT_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI'];
 

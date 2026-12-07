@@ -490,6 +490,122 @@
       "label": "SBI_PHONEPE_PUR",
       "limitPaise": 10000000
     },
+    "IDFC_POWERPLUS": {
+      "label": "IDFC_POWERPLUS",
+      "limitPaise": 10000000
+    },
+    "IDFC_SWYP": {
+      "label": "IDFC_SWYP",
+      "limitPaise": 10000000
+    },
+    "IDFC_ASHVA": {
+      "label": "IDFC_ASHVA",
+      "limitPaise": 10000000
+    },
+    "IDFC_MAYURA": {
+      "label": "IDFC_MAYURA",
+      "limitPaise": 10000000
+    },
+    "PNB_RUPAY_PLAT": {
+      "label": "PNB_RUPAY_PLAT",
+      "limitPaise": 10000000
+    },
+    "PNB_RUPAY_SELECT": {
+      "label": "PNB_RUPAY_SELECT",
+      "limitPaise": 10000000
+    },
+    "PNB_RAKSHAK_PLAT": {
+      "label": "PNB_RAKSHAK_PLAT",
+      "limitPaise": 10000000
+    },
+    "PNB_RAKSHAK_SELECT": {
+      "label": "PNB_RAKSHAK_SELECT",
+      "limitPaise": 10000000
+    },
+    "PNB_VISA_PLAT": {
+      "label": "PNB_VISA_PLAT",
+      "limitPaise": 10000000
+    },
+    "PNB_SIGNATURE": {
+      "label": "PNB_SIGNATURE",
+      "limitPaise": 10000000
+    },
+    "PNB_MILLENNIAL": {
+      "label": "PNB_MILLENNIAL",
+      "limitPaise": 10000000
+    },
+    "PNB_BLISS": {
+      "label": "PNB_BLISS",
+      "limitPaise": 10000000
+    },
+    "PNB_PATANJALI": {
+      "label": "PNB_PATANJALI",
+      "limitPaise": 10000000
+    },
+    "PNB_ZAGGLE": {
+      "label": "PNB_ZAGGLE",
+      "limitPaise": 10000000
+    },
+    "PNB_LUXURA_VISA": {
+      "label": "PNB_LUXURA_VISA",
+      "limitPaise": 10000000
+    },
+    "PNB_LUXURA_RUPAY": {
+      "label": "PNB_LUXURA_RUPAY",
+      "limitPaise": 10000000
+    },
+    "PNB_KIWI": {
+      "label": "PNB_KIWI",
+      "limitPaise": 10000000
+    },
+    "UNION_RUPAY_SELECT": {
+      "label": "UNION_RUPAY_SELECT",
+      "limitPaise": 10000000
+    },
+    "UNION_UNICORN": {
+      "label": "UNION_UNICORN",
+      "limitPaise": 10000000
+    },
+    "UNION_NEXTERIA": {
+      "label": "UNION_NEXTERIA",
+      "limitPaise": 10000000
+    },
+    "UNION_SIGNATURE": {
+      "label": "UNION_SIGNATURE",
+      "limitPaise": 10000000
+    },
+    "UNION_VISA_PLATINUM": {
+      "label": "UNION_VISA_PLATINUM",
+      "limitPaise": 10000000
+    },
+    "UNION_RUPAY_PLATINUM": {
+      "label": "UNION_RUPAY_PLATINUM",
+      "limitPaise": 10000000
+    },
+    "UNION_UNI_CARBON": {
+      "label": "UNION_UNI_CARBON",
+      "limitPaise": 10000000
+    },
+    "UNION_VISA_GOLD": {
+      "label": "UNION_VISA_GOLD",
+      "limitPaise": 10000000
+    },
+    "UNION_DIVAA": {
+      "label": "UNION_DIVAA",
+      "limitPaise": 10000000
+    },
+    "UNION_DIVAA_ICON": {
+      "label": "UNION_DIVAA_ICON",
+      "limitPaise": 10000000
+    },
+    "UNION_JCB_WELLNESS": {
+      "label": "UNION_JCB_WELLNESS",
+      "limitPaise": 10000000
+    },
+    "UNION_JCB_HEALTH": {
+      "label": "UNION_JCB_HEALTH",
+      "limitPaise": 10000000
+    },
     "KOTAK_OTHER": {
       "label": "KOTAK_OTHER",
       "limitPaise": 10000000
@@ -534,12 +650,20 @@
       "label": "BOB_OTHER",
       "limitPaise": 10000000
     },
+    "PNB_OTHER": {
+      "label": "PNB_OTHER",
+      "limitPaise": 10000000
+    },
+    "UNION_OTHER": {
+      "label": "UNION_OTHER",
+      "limitPaise": 10000000
+    },
     "ONECARD_OTHER": {
       "label": "ONECARD_OTHER",
       "limitPaise": 10000000
     }
   },
-  "totalCreditLimitPaise": 1090000000,
+  "totalCreditLimitPaise": 1400000000,
   "accounts": [
     {
       "id": "AXIS_FK",
@@ -7530,6 +7654,1857 @@
       "confidence": "low"
     },
     {
+      "id": "IDFC_POWERPLUS",
+      "catalog": true,
+      "bank": "IDFC",
+      "name": "HPCL IDFC FIRST Power+ Credit Card",
+      "short": "HPCL IDFC FIRST Power+",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "IDFC_POWERPLUS",
+      "stmtDay": 15,
+      "fee": {
+        "annualPaise": 49900,
+        "waiverSpendPaise": 15000000,
+        "note": "₹499 + GST joining and annual; annual fee waived on ₹1.5L yearly spend"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "hpcl_30x",
+          "label": "HPCL fuel 30X RP (₹0.25/RP) ≈ 5%",
+          "currency": "real",
+          "rate": 0.05,
+          "merchants": [
+            "HPCL"
+          ],
+          "period": "stmt_cycle",
+          "capPaise": 60000,
+          "minTxnPaise": 15000
+        },
+        {
+          "id": "groc_util_30x",
+          "label": "Grocery/utility 30X RP (₹0.25/RP) ≈ 5%",
+          "currency": "real",
+          "rate": 0.05,
+          "categories": [
+            "groceries",
+            "utilities"
+          ],
+          "period": "stmt_cycle",
+          "capPaise": 10000,
+          "capGroup": "gu_cap",
+          "minTxnPaise": 15000
+        },
+        {
+          "id": "base_3x",
+          "label": "3X RP (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "rent",
+            "wallet",
+            "insurance",
+            "education",
+            "govt",
+            "emi",
+            "card_bill"
+          ],
+          "minTxnPaise": 15000
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "30X RP on HPCL fuel, max 2,400 RP (₹600) per statement cycle (≈₹12,000 fuel spend)"
+        },
+        {
+          "kind": "other",
+          "label": "30X RP on IDFC FIRST FASTag recharges, max 200 RP (₹50) per cycle"
+        },
+        {
+          "kind": "other",
+          "label": "Grocery + utility 30X RP capped at 400 RP (₹100) per cycle (≈₹2,000 spend)"
+        },
+        {
+          "kind": "other",
+          "label": "From June 2026: points earned only on spends up to the credit limit per billing cycle"
+        }
+      ],
+      "asOf": "2026-06",
+      "confidence": "medium"
+    },
+    {
+      "id": "IDFC_SWYP",
+      "catalog": true,
+      "bank": "IDFC",
+      "name": "IDFC FIRST SWYP Credit Card",
+      "short": "IDFC FIRST SWYP",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "IDFC_SWYP",
+      "stmtDay": 15,
+      "fee": {
+        "annualPaise": 49900,
+        "note": "₹499 + GST joining and annual (aggregator-reported; waiver not confirmed)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base_milestone",
+          "label": "Monthly milestone RP only (not per-txn) ≈ 0%",
+          "currency": "real",
+          "rate": 0
+        }
+      ],
+      "perks": [
+        {
+          "kind": "milestone",
+          "label": "Rewards are monthly spend milestones (not incremental), e.g. 1,000 RP (₹250 at ₹0.25/RP) at ~₹15k spend; exact tiers unconfirmed"
+        },
+        {
+          "kind": "milestone",
+          "label": "From Jul 2026: 400 RP on ₹20k / 800 RP on ₹40k education, FASTag and railway spends (third-party reported)"
+        },
+        {
+          "kind": "movie",
+          "label": "District: 25% off up to ₹100 once a month if ₹20k spent previous month (third-party reported, unconfirmed)"
+        }
+      ],
+      "asOf": "2026-05",
+      "confidence": "low"
+    },
+    {
+      "id": "IDFC_ASHVA",
+      "catalog": true,
+      "bank": "IDFC",
+      "name": "IDFC FIRST Ashva Metal Credit Card",
+      "short": "IDFC FIRST Ashva Metal",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "IDFC_ASHVA",
+      "stmtDay": 15,
+      "fee": {
+        "annualPaise": 299900,
+        "note": "₹2,999 + GST joining and annual (waiver condition not confirmed)"
+      },
+      "forexMarkup": 0.01,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base_5x",
+          "label": "5X RP (₹0.25/RP) ≈ 0.83%; 10X ≈ 1.67% above ₹20k/cycle",
+          "currency": "real",
+          "rate": 0.00833,
+          "excludeCategories": [
+            "fuel",
+            "emi",
+            "rent",
+            "wallet",
+            "govt",
+            "education",
+            "utilities",
+            "insurance",
+            "card_bill"
+          ],
+          "minTxnPaise": 15000
+        }
+      ],
+      "perks": [
+        {
+          "kind": "movie",
+          "label": "Buy 1 Get 1 on District (promo IDFCASHVA), up to ₹400 off 2nd ticket, twice a month; needs ₹20k spend in previous calendar month"
+        },
+        {
+          "kind": "other",
+          "label": "10X RP (≈1.67%) on incremental spends above ₹20,000 per statement cycle and on birthday"
+        },
+        {
+          "kind": "lounge",
+          "label": "4 domestic lounge/spa + 2 international lounge visits per quarter; 4 railway lounge visits per quarter (2024 launch terms)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver up to ₹300 per statement cycle (₹200–₹5,000 txns); fuel earns no RP"
+        },
+        {
+          "kind": "other",
+          "label": "Travel redemption in IDFC app ₹0.40/RP; 30X hotels / 15X flights via FIRST Rewards Gallery"
+        }
+      ],
+      "asOf": "2025-05",
+      "confidence": "medium"
+    },
+    {
+      "id": "IDFC_MAYURA",
+      "catalog": true,
+      "bank": "IDFC",
+      "name": "IDFC FIRST Mayura Metal Credit Card",
+      "short": "IDFC FIRST Mayura Metal",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "IDFC_MAYURA",
+      "stmtDay": 15,
+      "fee": {
+        "annualPaise": 599900,
+        "note": "₹5,999 + GST (third-party reported; waiver not confirmed)"
+      },
+      "forexMarkup": 0,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "low_3x",
+          "label": "Rent/govt/education/wallet 3X RP ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "categories": [
+            "rent",
+            "govt",
+            "education",
+            "wallet"
+          ],
+          "minTxnPaise": 15000
+        },
+        {
+          "id": "low_1x",
+          "label": "Insurance/utilities/railways/FASTag 1X RP ≈ 0.17%",
+          "currency": "real",
+          "rate": 0.00167,
+          "categories": [
+            "insurance",
+            "utilities",
+            "railways",
+            "transit_tolls"
+          ],
+          "minTxnPaise": 15000
+        },
+        {
+          "id": "base_5x",
+          "label": "5X RP (₹0.25/RP) ≈ 0.83%; 10X ≈ 1.67% above ₹20k/cycle",
+          "currency": "real",
+          "rate": 0.00833,
+          "excludeCategories": [
+            "fuel",
+            "emi",
+            "card_bill"
+          ],
+          "minTxnPaise": 15000
+        }
+      ],
+      "perks": [
+        {
+          "kind": "movie",
+          "label": "Buy 1 Get 1 on District, up to ₹500 off 2nd ticket, twice a calendar month; needs ₹20k spend in previous month"
+        },
+        {
+          "kind": "other",
+          "label": "10X RP (≈1.67%) on incremental spends above ₹20,000 per statement cycle; international spends earn 5X and count toward the ₹20k"
+        },
+        {
+          "kind": "lounge",
+          "label": "4 domestic + 4 international airport lounge visits per quarter"
+        },
+        {
+          "kind": "other",
+          "label": "Zero forex markup; travel redemption in IDFC app ₹0.50/RP"
+        }
+      ],
+      "asOf": "2026-05",
+      "confidence": "medium"
+    },
+    {
+      "id": "IDFC_DC",
+      "catalog": true,
+      "bank": "IDFC",
+      "name": "IDFC FIRST Bank Debit Card (standard)",
+      "short": "IDFC FIRST Bank Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "online_2x",
+          "label": "Online 2X RP/₹150 (₹0.25/RP) ≈ 0.33%",
+          "currency": "real",
+          "rate": 0.00333,
+          "channels": [
+            "online"
+          ]
+        },
+        {
+          "id": "base_1x",
+          "label": "Offline 1X RP/₹150 (₹0.25/RP) ≈ 0.17%",
+          "currency": "real",
+          "rate": 0.00167
+        }
+      ],
+      "perks": [
+        {
+          "kind": "other",
+          "label": "Up to 10X RP on incremental monthly spends above ₹20k/₹1L/₹1.5L/₹2L (salary-account cards)"
+        }
+      ],
+      "confidence": "low"
+    },
+    {
+      "id": "KOTAK_DC",
+      "catalog": true,
+      "bank": "KOTAK",
+      "name": "Kotak Debit Card (standard)",
+      "short": "Kotak Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base_0",
+          "label": "No rewards on standard debit card",
+          "currency": "real",
+          "rate": 0
+        }
+      ],
+      "perks": [],
+      "confidence": "medium"
+    },
+    {
+      "id": "AU_DC",
+      "catalog": true,
+      "bank": "AU",
+      "name": "AU Small Finance Bank Debit Card (standard)",
+      "short": "AU Small Finance Bank Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base_0",
+          "label": "No confirmed rewards",
+          "currency": "real",
+          "rate": 0
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "Spend-based airport lounge access on AU debit cards (spends in preceding 3 months, from 1 Apr 2026)"
+        }
+      ],
+      "confidence": "low"
+    },
+    {
+      "id": "INDUSIND_DC",
+      "catalog": true,
+      "bank": "INDUSIND",
+      "name": "IndusInd Bank Debit Card (standard)",
+      "short": "IndusInd Bank Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base_2rp",
+          "label": "2 RP/₹200 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025
+        }
+      ],
+      "perks": [
+        {
+          "kind": "other",
+          "label": "Higher balance earns more: 4 RP/₹200 (≈0.5%) at ₹50k–₹5L AMB, 8 RP/₹200 (≈1%) at ₹10L+ AMB; min redemption 500 RP"
+        }
+      ],
+      "asOf": "2026-10",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_RUPAY_PLAT",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB RuPay Platinum Credit Card",
+      "short": "PNB RuPay Platinum",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_RUPAY_PLAT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 50000,
+        "note": "₹500 + GST (KFS); waived if card used at least once in each quarter of preceding year"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "Lounge: domestic 2/quarter, international 2/year (card page)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "300 RP on first spend within 90 days; PA insurance ₹2L"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_RUPAY_SELECT",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB RuPay Select Credit Card",
+      "short": "PNB RuPay Select",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_RUPAY_SELECT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 75000,
+        "note": "₹750 + GST; waived if card used at least once in each quarter of preceding year (some pages say ₹500 joining)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹150 (₹0.25/RP) ≈ 0.33%",
+          "currency": "real",
+          "rate": 0.003333,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "Lounge: domestic + international complimentary (count not confirmed on official page; aggregators say 2 domestic/quarter)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "300 RP on first spend within 90 days; PA insurance ₹10L"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_RAKSHAK_PLAT",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Rakshak RuPay Platinum Credit Card",
+      "short": "PNB Rakshak RuPay Platinum",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_RAKSHAK_PLAT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "note": "Card page: no joining fee, no annual fee if used once each quarter; MITC lists ₹500 annual (same quarterly-use waiver)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "300+ RP on first use; insurance cover (amount not stated)"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_RAKSHAK_SELECT",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Rakshak RuPay Select Credit Card",
+      "short": "PNB Rakshak RuPay Select",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_RAKSHAK_SELECT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "note": "Card page: no joining fee, no annual fee if used once each quarter (aggregators quote ₹750 annual)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹150 (₹0.25/RP) ≈ 0.33%",
+          "currency": "real",
+          "rate": 0.003333,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "300+ RP on first use"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_VISA_PLAT",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Visa Platinum Credit Card",
+      "short": "PNB Visa Platinum",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "PNB_VISA_PLAT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "note": "Fee not confirmed from official source"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹150 (₹0.25/RP) ≈ 0.33%",
+          "currency": "real",
+          "rate": 0.003333,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_SIGNATURE",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Visa Signature Credit Card",
+      "short": "PNB Visa Signature",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "PNB_SIGNATURE",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 200000,
+        "waiverSpendPaise": 30000000,
+        "note": "₹2,000 + GST; waived on ₹3L spend in previous financial year"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "lounge",
+          "label": "Lounge: official card page says NIL; older portal copy says complimentary domestic — unconfirmed"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_MILLENNIAL",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB RuPay Millennial Credit Card",
+      "short": "PNB RuPay Millennial",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_MILLENNIAL",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 99900,
+        "note": "Joining ₹399, annual ₹999 + GST; waiver threshold conflicts (₹1L on card page vs ₹2L in MITC, previous FY spend)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹150 (₹0.25/RP) ≈ 0.33%",
+          "currency": "real",
+          "rate": 0.003333,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "300 RP on first spend within 90 days; older page lists lounge/golf/gym/health check (may be outdated)"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_BLISS",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB BLISS Credit Card",
+      "short": "PNB BLISS",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_BLISS",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 51000,
+        "waiverSpendPaise": 10000000,
+        "note": "₹510 annual; waived on ₹1L spend in preceding year; no joining fee"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "other",
+          "label": "Nykaa voucher ₹500 once per quarter (conditions per card page)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_PATANJALI",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Patanjali RuPay Credit Card (Platinum/Select)",
+      "short": "PNB Patanjali RuPay Credit Card (Platinum/Select)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_PATANJALI",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "note": "Select: ₹500 joining, ₹750 annual, waived if used once each quarter; Platinum fee not confirmed"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25% (conservative)",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "other",
+          "label": "2% cashback at Patanjali stores on txns > ₹2,500, max ₹50/txn (launch offer; current status unclear)"
+        },
+        {
+          "kind": "lounge",
+          "label": "Select: 2 domestic/quarter + 2 international/year"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        },
+        {
+          "kind": "other",
+          "label": "PA insurance ₹10L (Select)"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "low"
+    },
+    {
+      "id": "PNB_ZAGGLE",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Zaggle Co-Branded Twin Credit Card (RuPay Select + Visa Platinum)",
+      "short": "PNB Zaggle Co-Branded Twin Credit Card (RuPay Select + Visa Platinum)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay/Visa",
+      "limitPool": "PNB_ZAGGLE",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 49900,
+        "waiverSpendPaise": 15000000,
+        "note": "₹499 + GST joining and annual (single fee for both cards); annual waived on ₹1.5L spend in previous year"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "10 RP/₹300 (₹0.25/RP) ≈ 0.83%",
+          "currency": "real",
+          "rate": 0.008333,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "RuPay Select: 8 domestic (2/quarter) + 2 international/year; Visa Platinum: 2 railway lounge visits (1/quarter)"
+        },
+        {
+          "kind": "other",
+          "label": "PA insurance up to ₹10L"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver on ₹400–₹4,000 txns; cap ₹250–₹350/cycle depending on card (KFS)"
+        }
+      ],
+      "asOf": "2026-06",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_LUXURA_VISA",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Metal Credit Card LUXURA (Visa Infinite)",
+      "short": "PNB Metal Credit Card LUXURA (Visa Infinite)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "PNB_LUXURA_VISA",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 199900,
+        "waiverSpendPaise": 60000000,
+        "note": "Joining ₹4,999 + GST, annual ₹1,999 + GST; annual waived on ₹6L spend (Visa PDF). Guidelines modified for applications from 5 Jul 2026 (details not found)"
+      },
+      "forexMarkup": 0,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "trv_din",
+          "label": "Travel & dining 3X = 12 RP/₹100 (₹0.25/RP) ≈ 3%",
+          "currency": "real",
+          "rate": 0.03,
+          "categories": [
+            "travel",
+            "dining"
+          ]
+        },
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "movie",
+          "label": "BookMyShow BOGO, free ticket up to ₹200, once a month"
+        },
+        {
+          "kind": "lounge",
+          "label": "Unlimited complimentary domestic + international lounge"
+        },
+        {
+          "kind": "milestone",
+          "label": "10,000 RP (₹2,500) on ₹5L annual spend; further tiers at ₹10L/₹15L"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, cap ₹350/cycle"
+        },
+        {
+          "kind": "other",
+          "label": "Golf: 4 complimentary rounds/lessons a year (1/quarter); 0% forex markup"
+        }
+      ],
+      "asOf": "2026-07",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_LUXURA_RUPAY",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Metal Credit Card LUXURA (RuPay)",
+      "short": "PNB Metal Credit Card LUXURA (RuPay)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_LUXURA_RUPAY",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 750000,
+        "waiverSpendPaise": 80000000,
+        "note": "Joining ₹9,000 + GST, annual ₹7,500 + GST; annual waived on ₹8L spend (RuPay PDF)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "trv_din",
+          "label": "Travel & dining 3X = 12 RP/₹100 (₹0.25/RP) ≈ 3%",
+          "currency": "real",
+          "rate": 0.03,
+          "categories": [
+            "travel",
+            "dining"
+          ]
+        },
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "insurance",
+            "rent"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "movie",
+          "label": "BookMyShow BOGO, free ticket up to ₹500, once a month (via card's BMS offer section)"
+        },
+        {
+          "kind": "lounge",
+          "label": "Unlimited complimentary domestic + international lounge"
+        },
+        {
+          "kind": "milestone",
+          "label": "10,000 RP (₹2,500) on ₹5L annual spend"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, cap ₹350/cycle"
+        },
+        {
+          "kind": "other",
+          "label": "Golf: 4 complimentary rounds/lessons a year (1/quarter)"
+        }
+      ],
+      "asOf": "2026-07",
+      "confidence": "medium"
+    },
+    {
+      "id": "PNB_KIWI",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Kiwi RuPay Credit Card",
+      "short": "PNB Kiwi RuPay",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "PNB_KIWI",
+      "stmtDay": 15,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Lifetime free (optional Kiwi Neon programme ₹999/yr raises UPI rate — not modelled)"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": true,
+      "buckets": [
+        {
+          "id": "upi_15",
+          "label": "UPI Scan & Pay 1.5% (Kiwi app)",
+          "currency": "real",
+          "rate": 0.015,
+          "channels": [
+            "upi_other"
+          ]
+        },
+        {
+          "id": "online_05",
+          "label": "Online / other 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "channels": [
+            "online"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "other",
+          "label": "Kiwi Neon (₹999/yr): higher UPI cashback with annual milestones (unverified)"
+        }
+      ],
+      "asOf": "2026-04",
+      "confidence": "low"
+    },
+    {
+      "id": "PNB_DC",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "PNB Debit Card (standard)",
+      "short": "PNB Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay/Visa/Mastercard",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "jewel_cap",
+          "label": "Jewellery (MCC 5094/5944) 2 RP/₹200 (₹0.25/RP), max 500 RP/month",
+          "currency": "real",
+          "rate": 0.0025,
+          "categories": [
+            "jewellery"
+          ],
+          "period": "cal_month",
+          "capPaise": 12500
+        },
+        {
+          "id": "base",
+          "label": "2 RP/₹200 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel"
+          ]
+        }
+      ],
+      "perks": [
+        {
+          "kind": "milestone",
+          "label": "Variant bonuses: activation/birthday 200–400 RP; monthly milestones at ₹30k/₹45k debit spend; yearly milestones (salary/elite) up to 6,000 RP"
+        },
+        {
+          "kind": "other",
+          "label": "PNB One/BHIM PNB UPI (bank account): 4 RP per UPI txn ≥ ₹50, max 100 RP/week; 100 RP on first UPI ≥ ₹100"
+        }
+      ],
+      "asOf": "2026-11",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_RUPAY_SELECT",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank RuPay Select Credit Card",
+      "short": "Union Bank RuPay Select",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_RUPAY_SELECT",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 45000,
+        "waiverSpendPaise": 5000000,
+        "note": "KFS: joining ₹550, annual ₹450 (older policy said ₹399/₹499); waived on ₹50,000 usage in previous 12 months"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "8 domestic (2/quarter) + 2 international lounge visits a year (RuPay)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        },
+        {
+          "kind": "other",
+          "label": "Personal accident cover up to ₹10 lakh"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_UNICORN",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Unicorn RuPay Credit Card",
+      "short": "Union Unicorn RuPay",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_UNICORN",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 240000,
+        "note": "₹2,400 joining + annual; joining waived on ₹1L spend in 90 days; annual waiver threshold unclear (one doc says ₹3L)"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "movie",
+          "label": "BookMyShow flat ₹250 off movie tickets, once a month"
+        },
+        {
+          "kind": "lounge",
+          "label": "8 domestic + 2 international lounge visits a year (Priority Pass) + RuPay domestic lounges"
+        },
+        {
+          "kind": "milestone",
+          "label": "5X RP in birthday month and on months with spend ≥ ₹20,000; 4,000 RP on ₹10k spend in 30 days; 2,000 RP per ₹1L annual slab up to ₹5L"
+        },
+        {
+          "kind": "other",
+          "label": "3-month Swiggy One; MakeMyTrip 10% off flights up to ₹1,500/yr; Blinkit/BigBasket ₹250 voucher per quarter; spa per quarter"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_NEXTERIA",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank NEXTERIA Credit Card (RuPay Ekaa, metal)",
+      "short": "Union Bank NEXTERIA Credit Card (RuPay Ekaa, metal)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_NEXTERIA",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 1249900,
+        "waiverSpendPaise": 80000000,
+        "note": "₹12,499 + GST joining and annual; joining waived on ₹3L in 90 days; annual waived on ₹8L previous-year spend"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "Unlimited domestic & international lounge for cardholder; 2 family visits/quarter (1+3)"
+        },
+        {
+          "kind": "milestone",
+          "label": "5X RP on monthly spend ≥ ₹2,00,000 (max 10,000 RP); 4,000 RP on ₹10k spend in 30 days"
+        },
+        {
+          "kind": "movie",
+          "label": "Monthly movie offer (terms not confirmed)"
+        },
+        {
+          "kind": "other",
+          "label": "ITC hotel nights, dining/spa credits, Hotel Luxe membership, concierge; ₹50L PA / ₹1Cr air accident cover"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_SIGNATURE",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank VISA Signature Credit Card",
+      "short": "Union Bank VISA Signature",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "UNION_SIGNATURE",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 199900,
+        "note": "KFS/2024-25 policy: ₹1,999 annual (add-on ₹999), nil joining; waiver threshold unconfirmed (2023-24 policy: ₹2.7L)"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "Domestic 2 per quarter + international 2 per year (Visa, subject to change)"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        },
+        {
+          "kind": "other",
+          "label": "Accident cover ₹30 lakh (premium borne by cardholder)"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_VISA_PLATINUM",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank VISA Platinum Credit Card",
+      "short": "Union Bank VISA Platinum",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "UNION_VISA_PLATINUM",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 45000,
+        "waiverSpendPaise": 5000000,
+        "note": "₹450 annual (add-on ₹350), nil joining; waived on ₹50,000 usage in previous 12 months"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        },
+        {
+          "kind": "lounge",
+          "label": "Airport lounge access as provided by Visa (count not stated)"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_RUPAY_PLATINUM",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank RuPay Platinum Credit Card",
+      "short": "Union Bank RuPay Platinum",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_RUPAY_PLATINUM",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 35000,
+        "waiverSpendPaise": 3000000,
+        "note": "₹350 annual (add-on ₹250), nil joining; waived on ₹30,000 usage in previous 12 months"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        },
+        {
+          "kind": "lounge",
+          "label": "Complimentary RuPay lounge access (count not stated)"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_UNI_CARBON",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union UNI-CARBON Credit Card (HPCL co-brand)",
+      "short": "Union UNI-CARBON Credit Card (HPCL co-brand)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_UNI_CARBON",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "waiverSpendPaise": 10000000,
+        "note": "Annual fee amount not confirmed; waived on ₹1L previous-year usage"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "hpcl_4",
+          "label": "HPCL fuel 16 RP/₹100 (₹0.25/RP) = 4%",
+          "currency": "real",
+          "rate": 0.04,
+          "merchants": [
+            "HPCL"
+          ],
+          "categories": [
+            "fuel"
+          ],
+          "period": "stmt_cycle",
+          "capPaise": 15000,
+          "minTxnPaise": 50000
+        },
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "HPCL fuel ≥ ₹500: 16 RP/₹100 = 4% (max ₹150 per billing cycle) + 1% surcharge waiver (txn ≥ ₹200, max ₹100/cycle); +1.5% via HP Pay app = up to 6.5%"
+        },
+        {
+          "kind": "milestone",
+          "label": "500–800 RP at ₹1.25L–₹2L annual spend; +1,000 RP per ₹50k beyond ₹2L"
+        },
+        {
+          "kind": "other",
+          "label": "Welcome: up to ₹300 back on first HPCL fuel ≥ ₹300 within 60 days"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_VISA_GOLD",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank VISA Gold Credit Card",
+      "short": "Union Bank VISA Gold",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "limitPool": "UNION_VISA_GOLD",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "waiverSpendPaise": 3000000,
+        "note": "Annual fee amount not confirmed; waived on ₹30,000 usage in previous 12 months"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "low"
+    },
+    {
+      "id": "UNION_DIVAA",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank Divaa Credit Card (women)",
+      "short": "Union Bank Divaa Credit Card (women)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_DIVAA",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 49900,
+        "waiverSpendPaise": 3000000,
+        "note": "Nil joining, ₹499 annual (add-on ₹399); waived on ₹30,000 previous-year spend"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "lounge",
+          "label": "8 domestic (2/quarter) + 2 international lounge visits a year"
+        },
+        {
+          "kind": "fuel",
+          "label": "1% fuel surcharge waiver, max ₹100 per billing cycle"
+        },
+        {
+          "kind": "movie",
+          "label": "BookMyShow flat ₹250 off on min 2 tickets, once per quarter"
+        },
+        {
+          "kind": "other",
+          "label": "Swiggy One, BigBasket offers, concierge; min 750 RP to redeem"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_DIVAA_ICON",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank DIVAA ICON Credit Card (women)",
+      "short": "Union Bank DIVAA ICON Credit Card (women)",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay",
+      "limitPool": "UNION_DIVAA_ICON",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 149900,
+        "note": "Nil joining, ₹1,499 + GST annual; waiver stated as ₹30,000 in one KFS table and ₹1L in 12 months on another page"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "milestone",
+          "label": "5X RP on monthly spend ≥ ₹2L (max 10,000 RP); 2,000 RP at ₹5L annual spend"
+        },
+        {
+          "kind": "other",
+          "label": "Lakme ₹1,500 e-gift, MakeMyTrip ₹1,500 off flights/yr, Healthians ₹1,000, 3-month Cult.fit, 3-month Swiggy One"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "low"
+    },
+    {
+      "id": "UNION_JCB_WELLNESS",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union JCB Wellness Credit Card",
+      "short": "Union JCB Wellness",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "JCB",
+      "limitPool": "UNION_JCB_WELLNESS",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 99900,
+        "waiverSpendPaise": 10000000,
+        "note": "₹999 joining + ₹999 annual (first year free); waived on ₹1L previous-year usage"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "acc_4x",
+          "label": "Dining/shopping/grocery/dept store/apparel 4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "categories": [
+            "dining",
+            "shopping",
+            "groceries",
+            "dept_store",
+            "apparel"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        },
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "milestone",
+          "label": "1,000 RP at ₹1.5L, 1,500 RP at ₹2L, 2,000 RP at ₹2.5L annual spend"
+        },
+        {
+          "kind": "other",
+          "label": "Annual health check-up, 15/30-day gym trial, spa; benefits ≈ ₹22,000/yr"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_JCB_HEALTH",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union JCB Health Credit Card",
+      "short": "Union JCB Health",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "JCB",
+      "limitPool": "UNION_JCB_HEALTH",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 49900,
+        "waiverSpendPaise": 5000000,
+        "note": "₹499 joining + ₹499 annual; waived on ₹50,000 previous-year usage"
+      },
+      "forexMarkup": 0.03,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "2 RP/₹100 (₹0.25/RP) ≈ 0.5%",
+          "currency": "real",
+          "rate": 0.005,
+          "excludeCategories": [
+            "fuel",
+            "jewellery",
+            "wallet",
+            "insurance"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000,
+          "capGroup": "rp_month"
+        }
+      ],
+      "perks": [
+        {
+          "kind": "milestone",
+          "label": "2,000 RP per ₹50,000 spent beyond ₹2L in a year"
+        }
+      ],
+      "asOf": "2025 (KFS v1.4; pages undated)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_DC",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank Debit Card (standard)",
+      "short": "Union Bank Debit Card (standard)",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "RuPay/Visa/Mastercard",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "1 RP/₹100 (₹0.25/RP) ≈ 0.25%",
+          "currency": "real",
+          "rate": 0.0025,
+          "channels": [
+            "pos",
+            "online"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000
+        }
+      ],
+      "perks": [],
+      "asOf": "undated (Union Rewardz page)",
+      "confidence": "medium"
+    },
+    {
+      "id": "UNION_DC_SIGNATURE",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Union Bank Signature Contactless Debit Card",
+      "short": "Union Bank Signature Contactless Debit",
+      "type": "debit",
+      "last4": [],
+      "aliases": [],
+      "network": "Visa",
+      "fee": {},
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "base",
+          "label": "4 RP/₹100 (₹0.25/RP) ≈ 1%",
+          "currency": "real",
+          "rate": 0.01,
+          "channels": [
+            "pos",
+            "online"
+          ],
+          "period": "cal_month",
+          "capPaise": 250000
+        }
+      ],
+      "perks": [],
+      "asOf": "undated (Union Rewardz page)",
+      "confidence": "medium"
+    },
+    {
       "id": "KOTAK_OTHER",
       "catalog": true,
       "bank": "KOTAK",
@@ -7553,32 +9528,6 @@
         {
           "id": "other_base",
           "label": "Offers not set up yet (0%)",
-          "currency": "real",
-          "rate": 0
-        }
-      ]
-    },
-    {
-      "id": "KOTAK_DEBIT_OTHER",
-      "catalog": true,
-      "bank": "KOTAK",
-      "name": "Kotak debit card",
-      "short": "Kotak debit",
-      "type": "debit",
-      "last4": [],
-      "aliases": [],
-      "network": "",
-      "fee": {
-        "annualPaise": 0,
-        "note": "Rewards not set up yet: tracked for spends only"
-      },
-      "forexMarkup": 0.035,
-      "instantSaleEligible": false,
-      "upi": false,
-      "buckets": [
-        {
-          "id": "other_base",
-          "label": "Rewards not set up yet (0%)",
           "currency": "real",
           "rate": 0
         }
@@ -7614,32 +9563,6 @@
       ]
     },
     {
-      "id": "IDFC_DEBIT_OTHER",
-      "catalog": true,
-      "bank": "IDFC",
-      "name": "IDFC FIRST debit card",
-      "short": "IDFC FIRST debit",
-      "type": "debit",
-      "last4": [],
-      "aliases": [],
-      "network": "",
-      "fee": {
-        "annualPaise": 0,
-        "note": "Rewards not set up yet: tracked for spends only"
-      },
-      "forexMarkup": 0.035,
-      "instantSaleEligible": false,
-      "upi": false,
-      "buckets": [
-        {
-          "id": "other_base",
-          "label": "Rewards not set up yet (0%)",
-          "currency": "real",
-          "rate": 0
-        }
-      ]
-    },
-    {
       "id": "AU_OTHER",
       "catalog": true,
       "bank": "AU",
@@ -7669,32 +9592,6 @@
       ]
     },
     {
-      "id": "AU_DEBIT_OTHER",
-      "catalog": true,
-      "bank": "AU",
-      "name": "AU Bank debit card",
-      "short": "AU Bank debit",
-      "type": "debit",
-      "last4": [],
-      "aliases": [],
-      "network": "",
-      "fee": {
-        "annualPaise": 0,
-        "note": "Rewards not set up yet: tracked for spends only"
-      },
-      "forexMarkup": 0.035,
-      "instantSaleEligible": false,
-      "upi": false,
-      "buckets": [
-        {
-          "id": "other_base",
-          "label": "Rewards not set up yet (0%)",
-          "currency": "real",
-          "rate": 0
-        }
-      ]
-    },
-    {
       "id": "INDUSIND_OTHER",
       "catalog": true,
       "bank": "INDUSIND",
@@ -7718,32 +9615,6 @@
         {
           "id": "other_base",
           "label": "Offers not set up yet (0%)",
-          "currency": "real",
-          "rate": 0
-        }
-      ]
-    },
-    {
-      "id": "INDUSIND_DEBIT_OTHER",
-      "catalog": true,
-      "bank": "INDUSIND",
-      "name": "IndusInd debit card",
-      "short": "IndusInd debit",
-      "type": "debit",
-      "last4": [],
-      "aliases": [],
-      "network": "",
-      "fee": {
-        "annualPaise": 0,
-        "note": "Rewards not set up yet: tracked for spends only"
-      },
-      "forexMarkup": 0.035,
-      "instantSaleEligible": false,
-      "upi": false,
-      "buckets": [
-        {
-          "id": "other_base",
-          "label": "Rewards not set up yet (0%)",
           "currency": "real",
           "rate": 0
         }
@@ -8109,6 +9980,64 @@
       ]
     },
     {
+      "id": "PNB_OTHER",
+      "catalog": true,
+      "bank": "PNB",
+      "name": "Other PNB credit card",
+      "short": "PNB card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "PNB_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
+    },
+    {
+      "id": "UNION_OTHER",
+      "catalog": true,
+      "bank": "UNION",
+      "name": "Other Union Bank credit card",
+      "short": "Union Bank card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "UNION_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
+    },
+    {
       "id": "ONECARD_OTHER",
       "catalog": true,
       "bank": "ONECARD",
@@ -8300,6 +10229,22 @@
       "period": "cal_month",
       "targetPaise": 2000000,
       "defaultValuePaise": 25000
+    },
+    {
+      "id": "idfc_ashva_movie_gate",
+      "accountId": "IDFC_ASHVA",
+      "label": "District BOGO needs ₹20,000 spend last month",
+      "period": "cal_month",
+      "targetPaise": 2000000,
+      "defaultValuePaise": 40000
+    },
+    {
+      "id": "idfc_mayura_movie_gate",
+      "accountId": "IDFC_MAYURA",
+      "label": "District BOGO needs ₹20,000 spend last month",
+      "period": "cal_month",
+      "targetPaise": 2000000,
+      "defaultValuePaise": 50000
     }
   ],
   "benefits": [
@@ -8521,6 +10466,66 @@
       "label": "2 free tickets a month (₹250 each)",
       "type": "pct",
       "maxPaise": 50000,
+      "perMonth": 1,
+      "pct": 1
+    },
+    {
+      "id": "idfc_ashva_movie",
+      "accountId": "IDFC_ASHVA",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "District",
+      "label": "District BOGO up to ₹400",
+      "type": "bogo",
+      "maxPaise": 40000,
+      "perMonth": 2,
+      "gate": "idfc_ashva_movie_gate",
+      "gateWindow": "previous_cal_month"
+    },
+    {
+      "id": "idfc_mayura_movie",
+      "accountId": "IDFC_MAYURA",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "District",
+      "label": "District BOGO up to ₹500",
+      "type": "bogo",
+      "maxPaise": 50000,
+      "perMonth": 2,
+      "gate": "idfc_mayura_movie_gate",
+      "gateWindow": "previous_cal_month"
+    },
+    {
+      "id": "pnb_luxura_visa_movie",
+      "accountId": "PNB_LUXURA_VISA",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "BookMyShow",
+      "label": "BookMyShow BOGO up to ₹200",
+      "type": "bogo",
+      "maxPaise": 20000,
+      "perMonth": 1
+    },
+    {
+      "id": "pnb_luxura_rupay_movie",
+      "accountId": "PNB_LUXURA_RUPAY",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "BookMyShow",
+      "label": "BookMyShow BOGO up to ₹500",
+      "type": "bogo",
+      "maxPaise": 50000,
+      "perMonth": 1
+    },
+    {
+      "id": "union_unicorn_movie",
+      "accountId": "UNION_UNICORN",
+      "kind": "movie",
+      "ladder": 3,
+      "platform": "BookMyShow",
+      "label": "BookMyShow ₹250 off",
+      "type": "pct",
+      "maxPaise": 25000,
       "perMonth": 1,
       "pct": 1
     }

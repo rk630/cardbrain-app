@@ -22,7 +22,7 @@ const core = (function () {
 // =====================================================================================
 
 var SCHEMA_VERSION = 1;
-var BACKEND_VERSION = '2026-12-07.1';
+var BACKEND_VERSION = '2026-12-07.2';
 /** Gmail check interval for the time-driven trigger (Apps Script allows 1, 5, 10, 15 or 30). */
 var INGEST_EVERY_MIN = 5;
 
@@ -69,7 +69,7 @@ var SENDERS = {
 };
 
 /** Banks a user may add cards for. Alerts are read only for banks in SENDERS; the rest are tracked from manual logs. */
-var KNOWN_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI', 'KOTAK', 'IDFC', 'AU', 'INDUSIND', 'AMEX', 'HSBC', 'SC', 'YES', 'RBL', 'FEDERAL', 'BOB', 'ONECARD'];
+var KNOWN_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI', 'KOTAK', 'IDFC', 'AU', 'INDUSIND', 'AMEX', 'HSBC', 'SC', 'YES', 'RBL', 'FEDERAL', 'BOB', 'PNB', 'UNION', 'ONECARD'];
 
 var VALID_CHANNELS = ['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm'];
 var VALID_STATUSES = ['pending', 'confirmed', 'declined', 'deleted'];
