@@ -73,19 +73,30 @@ export async function signOut() {
 class AuthError extends Error {}
 export const isAuthError = (e) => e instanceof AuthError;
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Authorized fetch. Rate limits (429, 403 rateLimitExceeded) and server hiccups are retried with backoff. */
 async function gfetch(url, opts = {}) {
-  const token = savedToken();
-  if (!token) throw new AuthError('google_signin_needed');
-  const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
-  if (r.status === 401) {
-    forgetToken();
-    throw new AuthError('google_signin_needed');
-  }
-  if (!r.ok) {
+  for (let attempt = 0; ; attempt++) {
+    const token = savedToken();
+    if (!token) throw new AuthError('google_signin_needed');
+    const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
+    if (r.status === 401) {
+      forgetToken();
+      throw new AuthError('google_signin_needed');
+    }
+    if (r.ok) return r;
     const j = await r.json().catch(() => ({}));
+    const reason = j.error?.errors?.[0]?.reason || j.error?.status || '';
+    const limited = r.status === 429 || (r.status === 403 && /rate|quota|limit/i.test(`${reason} ${j.error?.message || ''}`));
+    if ((limited || r.status >= 500) && attempt < 6) {
+      const wait = Number(r.headers.get('Retry-After')) * 1000 || Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500;
+      await sleep(wait);
+      continue;
+    }
+    if (limited) throw new Error('Google is limiting how fast CardBrain can read Gmail. Wait a minute and tap again: it continues where it stopped.');
     throw new Error(`Google ${r.status}: ${j.error?.message || r.statusText}`);
   }
-  return r;
 }
 
 // ---------------------------------------------------------------- Gmail

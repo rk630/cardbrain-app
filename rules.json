@@ -121,9 +121,25 @@
     "ICICI_RUBYX": {
       "label": "ICICI_RUBYX",
       "limitPaise": 10000000
+    },
+    "AXIS_OTHER": {
+      "label": "AXIS_OTHER",
+      "limitPaise": 10000000
+    },
+    "SBI_OTHER": {
+      "label": "SBI_OTHER",
+      "limitPaise": 10000000
+    },
+    "HDFC_OTHER": {
+      "label": "HDFC_OTHER",
+      "limitPaise": 10000000
+    },
+    "ICICI_OTHER": {
+      "label": "ICICI_OTHER",
+      "limitPaise": 10000000
     }
   },
-  "totalCreditLimitPaise": 50000000,
+  "totalCreditLimitPaise": 90000000,
   "accounts": [
     {
       "id": "AXIS_FK",
@@ -761,6 +777,122 @@
         "atmPaise": 5000000,
         "posPaise": 10000000
       }
+    },
+    {
+      "id": "AXIS_OTHER",
+      "catalog": true,
+      "bank": "AXIS",
+      "name": "Other Axis credit card",
+      "short": "Axis card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "AXIS_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "axis_other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
+    },
+    {
+      "id": "SBI_OTHER",
+      "catalog": true,
+      "bank": "SBI",
+      "name": "Other SBI credit card",
+      "short": "SBI card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "SBI_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "sbi_other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
+    },
+    {
+      "id": "HDFC_OTHER",
+      "catalog": true,
+      "bank": "HDFC",
+      "name": "Other HDFC credit card",
+      "short": "HDFC card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "HDFC_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "hdfc_other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
+    },
+    {
+      "id": "ICICI_OTHER",
+      "catalog": true,
+      "bank": "ICICI",
+      "name": "Other ICICI credit card",
+      "short": "ICICI card",
+      "type": "credit",
+      "last4": [],
+      "aliases": [],
+      "network": "",
+      "limitPool": "ICICI_OTHER",
+      "stmtDay": 15,
+      "dueOffsetDays": 20,
+      "fee": {
+        "annualPaise": 0,
+        "note": "Offers and fees not set up yet: tracked for spends, bills and limits only"
+      },
+      "forexMarkup": 0.035,
+      "instantSaleEligible": false,
+      "upi": false,
+      "buckets": [
+        {
+          "id": "icici_other_base",
+          "label": "Offers not set up yet (0%)",
+          "currency": "real",
+          "rate": 0
+        }
+      ]
     }
   ],
   "gates": [

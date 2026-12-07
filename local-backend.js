@@ -126,9 +126,11 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
     const billIds = new Set(db.bills.map((b) => b.message_id));
     const todo = ids.filter((id) => !db.seen[id] && !billIds.has(id));
     stats.skipped += ids.length - todo.length;
-    const msgs = (await mapLimit(todo, 6, (id) => gmail.get(id))).filter(Boolean);
+    // Small batches, oldest first (Gmail lists newest first): if Google stops answering, what was read is kept.
+    todo.reverse();
+    for (let c = 0; c < todo.length; c += 30) {
+    const msgs = (await mapLimit(todo.slice(c, c + 30), 3, (id) => gmail.get(id))).filter(Boolean);
     msgs.sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
-    const resolved = new Set();
     for (const m of msgs) {
       stats.maxEpoch = Math.max(stats.maxEpoch, Math.floor(Date.parse(m.receivedAt) / 1000));
       const plain = m.plain || '';
@@ -146,7 +148,9 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
           stats.skipped++;
           continue;
         }
-        resolved.add(m.id);
+        db.unparsed = db.unparsed.filter((u) => u.message_id !== m.id);
+        unparsedIds.delete(m.id);
+        stats.resolved++;
       }
       if (parsed.unparsed) {
         db.unparsed.push({
@@ -175,11 +179,18 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       }
       reconcile(core.enrichRow(parsed.row, db.merchantRules), stats);
     }
-    if (resolved.size) {
-      db.unparsed = db.unparsed.filter((u) => !resolved.has(u.message_id));
-      stats.resolved = resolved.size;
     }
     return stats;
+  }
+
+  /** If Gmail stops answering half-way, keep what was read (already-read e-mails are skipped next time). */
+  async function keepProgress(fn) {
+    try {
+      return await fn();
+    } catch (e) {
+      await save();
+      throw e;
+    }
   }
 
   const actions = {
@@ -187,7 +198,7 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
 
     async ingest() {
       const last = Number(db.config.last_ingest_epoch) || Math.floor(now() / 1000) - DAY;
-      const res = await ingestWindow(last - 3600, null);
+      const res = await keepProgress(() => ingestWindow(last - 3600, null));
       db.config.last_ingest_epoch = Math.max(last, res.maxEpoch || 0, Math.floor(now() / 1000) - 60);
       db.config.last_ingest_at = nowIso();
       await save();
@@ -198,8 +209,9 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       const nowSec = Math.floor(now() / 1000);
       const days = Math.max(1, Math.min(400, Number(req.days) || 120));
       let cursor = req.reset || !db.config.backfill_cursor ? nowSec - days * DAY : Number(db.config.backfill_cursor);
-      const end = Math.min(nowSec, cursor + 30 * DAY); // one month per call, so the app can show progress
-      const totals = await ingestWindow(cursor, end);
+      const end = Math.min(nowSec, cursor + 15 * DAY); // half a month per call, so the app can show progress
+      db.config.backfill_cursor = cursor;
+      const totals = await keepProgress(() => ingestWindow(cursor, end));
       cursor = end;
       const done = cursor >= nowSec;
       db.config.backfill_cursor = done ? null : cursor;
