@@ -1,7 +1,7 @@
 // CardBrain service worker: network-first for the app shell (HTML, JS, rules), cache fallback offline.
 // Only same-origin GET requests are handled; Apps Script POSTs go straight to the network and are never cached.
 
-const CACHE = 'cardbrain-v17';
+const CACHE = 'cardbrain-v18';
 const SHELL = ['./', './index.html', './theme.js', './app.js', './engine.js', './ledger.js', './lock.js', './health.js', './demo-data.js', './core.js', './local-backend.js', './google.js', './rules.json', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -357,8 +357,8 @@ export function effRate(b) {
 export function rawEarn(b, amountPaise) {
   if (amountPaise < 0) return -rawEarn(b, -amountPaise);
   if (b.minTxnPaise && amountPaise < b.minTxnPaise) return 0;
-  if (b.stepPaise) return Math.floor(amountPaise / b.stepPaise) * b.pointsPerStep * b.pointValuePaise;
-  return pct(amountPaise, b.rate);
+  const v = b.stepPaise ? Math.floor(amountPaise / b.stepPaise) * b.pointsPerStep * b.pointValuePaise : pct(amountPaise, b.rate);
+  return b.perTxnCapPaise ? Math.min(v, b.perTxnCapPaise) : v;
 }
 
 // ---------------------------------------------------------------- context
@@ -473,7 +473,7 @@ export function applyProfile(rules, profile) {
       const merged = { ...a };
       for (const f of PROFILE_FIELDS) {
         if (f in p) merged[f] = p[f];
-        else delete merged[f];
+        else if (!(a.catalog && f === 'network')) delete merged[f]; // a catalog type's network is public product info
       }
       if (!merged.name) merged.name = a.name;
       if (!merged.short) merged.short = merged.name;
@@ -957,7 +957,8 @@ function ladderFor(ctx, spend, results) {
   const A = spend.amountPaise;
   const generic = !spend.merchant || spend.merchant === 'Movies';
   const steps = [];
-  const movieBenefits = (ctx.rules.benefits || []).filter((b) => b.kind === 'movie').sort((a, b) => a.ladder - b.ladder);
+  // Lower ladder step first; within a step, the bigger offer first.
+  const movieBenefits = (ctx.rules.benefits || []).filter((b) => b.kind === 'movie').sort((a, b) => a.ladder - b.ladder || (b.maxPaise || 0) - (a.maxPaise || 0));
   for (const b of movieBenefits) {
     const st = { step: b.ladder, benefitId: b.id, accountId: b.accountId, platform: b.platform, label: b.label, eligible: true, why: '' };
     const fail = (why) => {
@@ -978,6 +979,8 @@ function ladderFor(ctx, spend, results) {
         let spent;
         if (b.gateWindow === 'previous_quarter_ending_25') {
           spent = ctx.opts.priorQuarterSpend ?? sumGateSpend(ctx, gate, previousRange('quarter_ending_25', ctx.now)).P;
+        } else if (b.gateWindow === 'previous_cal_quarter' || b.gateWindow === 'previous_cal_month') {
+          spent = sumGateSpend(ctx, gate, previousRange(b.gateWindow.slice(9), ctx.now)).P;
         } else {
           spent = ctx.opts.prior3MonthsSpend ?? sumGateSpend(ctx, gate, periodRange('prior_3_months', ctx.now)).P;
         }
@@ -989,12 +992,22 @@ function ladderFor(ctx, spend, results) {
     steps.push(st);
   }
   // Step 4: highest-scoring 5% card with cap left
+  // The owner's two 5% cards, plus any card with a 5%+ bucket for movie platforms or the movies category.
+  const MOVIE_SITES = ['BookMyShow', 'District', 'PVR', 'INOX'];
+  const moviePlatform = (account) =>
+    account.id === 'HDFC_MILL'
+      ? 'BookMyShow'
+      : (account.buckets || []).find((b) => effRate(b) >= 0.05 && (b.merchants || []).some((m) => MOVIE_SITES.includes(m)))?.merchants.find((m) => MOVIE_SITES.includes(m));
   const fiveIds = ['SBI_CB', 'HDFC_MILL'];
+  for (const a of ctx.rules.accounts) {
+    if (fiveIds.includes(a.id)) continue;
+    if ((a.buckets || []).some((b) => effRate(b) >= 0.05 && ((b.categories || []).includes('movies') || (b.merchants || []).some((m) => MOVIE_SITES.includes(m))))) fiveIds.push(a.id);
+  }
   let best = null;
   for (const id of fiveIds) {
     const account = accountById(ctx.rules, id);
     if (!account) continue;
-    const merchant = generic ? (id === 'HDFC_MILL' ? 'BookMyShow' : spend.merchant) : spend.merchant;
+    const merchant = generic ? moviePlatform(account) || spend.merchant : spend.merchant;
     const r = scoreRoute(ctx, account, { ...spend, merchant, channel: 'online' });
     if (!r.eligible || !(r.capLeftBefore > 0) || effRate(account.buckets.find((x) => x.id === r.bucketId) || { rate: 0 }) < 0.05) continue;
     if (!best || compare(best, r) > 0) best = r;
@@ -1003,7 +1016,7 @@ function ladderFor(ctx, spend, results) {
     step: 4,
     benefitId: null,
     accountId: best?.accountId ?? null,
-    platform: best ? (best.accountId === 'HDFC_MILL' ? 'BookMyShow' : 'any online booking') : null,
+    platform: best ? moviePlatform(accountById(ctx.rules, best.accountId)) || 'any online booking' : null,
     label: '5% card with cap left',
     eligible: !!best,
     why: best ? '' : 'No 5% cap left',
@@ -1187,6 +1200,8 @@ export function vaultSummary(state, rules, opts = {}) {
       statement: statementInfo(account, ctx.now),
       bill: billStatus(state, rules, account, ctx.now),
       buckets,
+      perks: account.perks || [],
+      asOf: account.asOf || null,
       fee: { ...account.fee, yearKey: year.key, yearSpendPaise: yearSpend, progress: account.fee.waiverSpendPaise ? Math.min(1, yearSpend / account.fee.waiverSpendPaise) : 1 },
     };
   });

@@ -35,13 +35,13 @@ const ALL_TILES = [...E.NOW_TILES, ...EXTRA_TILES];
 
 /** Merchant choices per category. Names must match the card rules exactly (e.g. "BookMyShow", "Cult.fit"). */
 const CURATED_MERCHANTS = {
-  shopping: ['Amazon', 'Flipkart', 'Tata CLiQ', 'Croma', 'Reliance Digital', 'Meesho'],
+  shopping: ['Amazon', 'Flipkart', 'Tata CLiQ', 'Croma', 'Reliance Digital', 'Meesho', 'Samsung', 'Tata Neu'],
   apparel: ['Myntra', 'Ajio', 'Zara', 'H&M', 'Westside'],
   groceries: ['Blinkit', 'Zepto', 'Instamart', 'BigBasket', 'JioMart', 'DMart', 'More'],
   food_delivery: ['Swiggy', 'Zomato'],
   dining: ['Restaurant', 'EazyDiner', 'magicpin', 'Cafe'],
   movies: ['District', 'BookMyShow', 'PVR', 'INOX'],
-  travel: ['Cleartrip', 'MakeMyTrip', 'Goibibo', 'IndiGo', 'Air India'],
+  travel: ['Cleartrip', 'MakeMyTrip', 'Goibibo', 'IndiGo', 'Air India', 'Yatra', 'EaseMyTrip', 'Ixigo'],
   cab: ['Uber', 'Rapido', 'Ola'],
   fuel: ['Fuel', 'IOCL', 'HPCL', 'BPCL'],
   utilities: ['BESCOM', 'Electricity bill', 'Water bill', 'Gas bill'],
@@ -1402,10 +1402,11 @@ function viewVault() {
             )
             .join('')}
           ${
-            a.fee.annualPaise
+            a.fee.annualPaise && a.fee.waiverSpendPaise
               ? `<div><div class="row between small"><span class="muted">Fee waiver (${money(a.fee.annualPaise)}) ${esc(a.fee.yearKey)}</span><span class="num">${money(a.fee.yearSpendPaise)} / ${money(a.fee.waiverSpendPaise)}</span></div>${bar(a.fee.progress, a.fee.progress >= 1 ? '' : 'warn')}</div>`
-              : `<div class="small muted">${a.fee.note ? esc(a.fee.note) : 'Lifetime free'}</div>`
+              : `<div class="small muted">${a.fee.note ? esc(a.fee.note) : a.fee.annualPaise ? `Annual fee ${money(a.fee.annualPaise)}` : 'Lifetime free'}</div>`
           }
+          ${(a.perks || []).length ? `<details class="small"><summary class="muted">Offers &amp; perks (${a.perks.length})</summary>${a.perks.map((p) => `<div>• ${esc(p.label)}</div>`).join('')}${a.asOf ? `<div class="faint">From the bank's terms, ${esc(a.asOf)}.</div>` : ''}</details>` : ''}
           </div>
         </div>`;
       })
@@ -1414,19 +1415,60 @@ function viewVault() {
   );
 }
 
-/** Settings > My cards: only for backends whose cards are saved in their own Sheet (not the owner's code). */
+/** Banks in the card picker, most popular first. Alerts are read automatically only for banks with a parser. */
+const BANKS = [
+  ['HDFC', 'HDFC Bank'], ['SBI', 'SBI Card'], ['ICICI', 'ICICI Bank'], ['AXIS', 'Axis Bank'], ['KOTAK', 'Kotak Mahindra'],
+  ['IDFC', 'IDFC FIRST'], ['AU', 'AU Bank'], ['INDUSIND', 'IndusInd'], ['AMEX', 'American Express'], ['HSBC', 'HSBC'],
+  ['SC', 'Standard Chartered'], ['YES', 'YES Bank'], ['RBL', 'RBL Bank'], ['FEDERAL', 'Federal Bank'], ['BOB', 'Bank of Baroda'], ['ONECARD', 'OneCard'],
+];
+const ALERT_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI'];
+
+/** Card types a user can pick: the catalog (the owner's own entries stay out of it). */
+function pickableTypes() {
+  return app.baseRules.accounts.filter((a) => a.catalog);
+}
+
+/** What a card type earns, in one short line per offer. */
+function typePreview(t) {
+  if (!t) return '';
+  const where = (b) => {
+    const names = [...(b.merchants || []), ...(b.categories || []).map((c) => c.replace(/_/g, ' '))];
+    const missing = names.filter((n) => !b.label.toLowerCase().includes(n.toLowerCase()));
+    return missing.length ? ` <span class="muted">· ${esc(names.join(', '))}</span>` : '';
+  };
+  const lines = t.buckets.filter((b) => b.rate > 0 || b.stepPaise).map((b) => esc(b.label) + where(b) + (b.capPaise ? ` <span class="faint">(up to ${money(b.capPaise)} ${PERIOD_WORD[b.period] || ''})</span>` : ''));
+  const perks = (t.perks || []).map((p) => esc(p.label));
+  const fee = t.fee?.annualPaise ? `Fee ${money(t.fee.annualPaise)}/yr${t.fee.waiverSpendPaise ? `, waived on ${money(t.fee.waiverSpendPaise)} spend` : ''}` : t.fee?.note ? esc(t.fee.note) : '';
+  return `<div class="card stack small" style="background:transparent">
+    <div><strong>${esc(t.name)}</strong>${t.network ? ` <span class="muted">· ${esc(t.network)}</span>` : ''}</div>
+    ${lines.length ? `<div><div class="muted">Rewards</div>${lines.map((l) => `<div>• ${l}</div>`).join('')}</div>` : '<div class="muted">No rewards on spends.</div>'}
+    ${perks.length ? `<div><div class="muted">Offers &amp; perks</div>${perks.map((l) => `<div>• ${l}</div>`).join('')}</div>` : ''}
+    ${fee ? `<div class="muted">${fee}</div>` : ''}
+    ${t.asOf ? `<div class="faint">Checked against the bank's official terms, ${esc(t.asOf)}${t.confidence === 'low' ? ' · some details unconfirmed' : ''}.</div>` : ''}
+  </div>`;
+}
+const PERIOD_WORD = { cal_month: 'a month', cal_quarter: 'a quarter', stmt_cycle: 'a statement', stmt_quarter: 'a statement quarter', card_year: 'a card year' };
+
+/** Keep what the user typed in the card form across a re-render (picking a bank or type re-renders). */
+function keepCardDraft() {
+  const form = document.querySelector('[data-form=card]');
+  if (form) app.cardDraft = { ...app.cardDraft, ...Object.fromEntries(new FormData(form)) };
+}
+
+/** Settings > My cards: only for users whose cards are saved with their data (Google sign-in or their own Sheet). */
 function myCardsBlock() {
   if (isDemo() || !isConfigured() || app.state.profileSource !== 'sheet') return '';
   const profile = app.state.profile || { accounts: {} };
-  const catalog = app.baseRules.accounts;
   const mine = Object.entries(profile.accounts || {});
   const editing = app.cardEdit && profile.accounts?.[app.cardEdit] ? app.cardEdit : null;
-  const cur = editing ? profile.accounts[editing] : {};
-  const typeLabel = (a) => `${a.name} · ${a.type === 'debit' ? 'debit' : 'credit'} — ${a.buckets.slice(0, 3).map((b) => b.label).join(', ')}`;
-  const options = catalog
-    .filter((a) => a.id === editing || !profile.accounts?.[a.id])
-    .map((a) => `<option value="${esc(a.id)}" ${a.id === editing ? 'selected' : ''}>${esc(typeLabel(a))}</option>`)
-    .join('');
+  const cur = editing ? profile.accounts[editing] : app.cardDraft || {};
+  const types = pickableTypes();
+  const pick = app.cardPick || {};
+  const editType = editing ? app.baseRules.accounts.find((a) => a.id === editing) : null;
+  const bank = editing ? editType?.bank : pick.bank;
+  const kind = editing ? editType?.type : pick.kind;
+  const typeId = editing ? editing : pick.id;
+  const chosen = types.find((a) => a.id === typeId && a.bank === bank && a.type === kind) || (editing ? editType : null);
   const list = mine.length
     ? mine
         .map(
@@ -1437,23 +1479,65 @@ function myCardsBlock() {
         )
         .join('')
     : '<div class="small muted">No cards yet. Add each credit or debit card whose alerts come to your Gmail.</div>';
+
+  let steps;
+  if (editing) {
+    steps = `<div class="small muted">${esc(BANKS.find((b) => b[0] === bank)?.[1] || bank)} · ${kind === 'debit' ? 'Debit' : 'Credit'} · ${esc(editType?.name || '')}</div>`;
+  } else {
+    const banksWithCards = BANKS.filter(([b]) => types.some((t) => t.bank === b));
+    const step1 = `<div class="field"><span>1. Bank</span><div class="chips">${banksWithCards
+      .map(([b, label]) => `<button type="button" class="chip ${bank === b ? 'on' : ''}" data-action="card-bank" data-bank="${b}">${esc(label)}</button>`)
+      .join('')}</div></div>`;
+    const kinds = bank ? ['credit', 'debit'].filter((k) => types.some((t) => t.bank === bank && t.type === k)) : [];
+    const step2 = bank
+      ? `<div class="field"><span>2. Credit or debit card?</span><div class="seg glass">${kinds
+          .map((k) => `<button type="button" class="${kind === k ? 'on' : ''}" data-action="card-kind" data-kind="${k}">${k === 'credit' ? 'Credit card' : 'Debit card'}</button>`)
+          .join('')}</div></div>`
+      : '';
+    const options = bank && kind
+      ? types
+          .filter((t) => t.bank === bank && t.type === kind)
+          .sort((a, b) => /^Other /.test(a.name) - /^Other /.test(b.name) || a.name.localeCompare(b.name))
+          .map((t) => {
+            const have = !!profile.accounts?.[t.id];
+            return `<option value="${esc(t.id)}" ${t.id === typeId ? 'selected' : ''} ${have ? 'disabled' : ''}>${esc(t.name)}${have ? ' (added)' : ''}</option>`;
+          })
+          .join('')
+      : '';
+    const step3 = bank && kind
+      ? `<label class="field"><span>3. Which ${kind} card?</span><select name="id" data-card-type><option value="">Choose your card…</option>${options}</select></label>`
+      : '';
+    const alertNote = bank && !ALERT_BANKS.includes(bank)
+      ? `<div class="small" style="color:var(--warn-text)">CardBrain can't read ${esc(BANKS.find((b) => b[0] === bank)?.[1] || bank)} alert e-mails yet. Its rewards and offers still count in suggestions; add its spends by hand with Log for now.</div>`
+      : '';
+    steps = step1 + step2 + step3 + alertNote;
+  }
+  const credit = (chosen?.type || kind) !== 'debit';
+  const details = chosen
+    ? `${typePreview(chosen)}
+      <label class="field"><span>Your name for it</span><input name="name" maxlength="40" placeholder="e.g. My shopping card" value="${esc(cur.name || '')}"></label>
+      <label class="field"><span>Last 4 digits (add-on cards: separate with commas)</span><input name="last4" inputmode="numeric" placeholder="1234" value="${esc(Array.isArray(cur.last4) ? cur.last4.join(', ') : cur.last4 || '')}"></label>
+      ${
+        credit
+          ? `<div class="row" style="gap:8px">
+        <label class="field grow"><span>Statement day</span><input name="stmtDay" type="number" inputmode="numeric" min="1" max="31" placeholder="e.g. 15" value="${esc(cur.stmtDay ?? '')}"></label>
+        <label class="field grow"><span>Days to pay after it</span><input name="dueOffsetDays" type="number" inputmode="numeric" min="0" max="60" placeholder="${esc(chosen.dueOffsetDays ?? 20)}" value="${esc(cur.dueOffsetDays ?? '')}"></label>
+      </div>
+      <label class="field"><span>Credit limit ₹ (optional)</span><input name="limitRupees" inputmode="numeric" placeholder="1,00,000" value="${cur.limitPaise != null ? esc(String(cur.limitPaise / 100)) : esc(cur.limitRupees || '')}"></label>`
+          : ''
+      }
+      <label class="field"><span>Expiry MM/YY (optional)</span><input name="expiry" placeholder="08/29" maxlength="5" value="${esc(cur.expiry || '')}"></label>
+      <div class="small muted">${isGoogle() ? 'Saved on this phone and in your Google Drive backup.' : 'Saved in your own Google Sheet.'}</div>
+      <div class="btns" style="margin-top:0"><button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add card'}</button>${editing ? '<button class="btn ghost" type="button" data-action="card-cancel">Cancel</button>' : ''}</div>`
+    : editing
+      ? ''
+      : '<div class="small muted">Can\'t find your card? Pick "Other … card": spends, bills and limits are tracked, without reward suggestions.</div>';
   return `<h2>My cards</h2>
     <div class="card stack">${list}</div>
     <form class="card stack" data-form="card" autocomplete="off">
       <div><strong>${editing ? `Edit ${esc(cur.name)}` : 'Add a card'}</strong></div>
-      <label class="field"><span>Card type (pick the one whose rewards match your card)</span><select name="id" ${editing ? 'disabled' : ''}>${options || '<option value="">All card types added</option>'}</select></label>
-      <label class="field"><span>Your name for it</span><input name="name" maxlength="40" placeholder="e.g. My shopping card" value="${esc(cur.name || '')}"></label>
-      <label class="field"><span>Last 4 digits (add-on cards: separate with commas)</span><input name="last4" inputmode="numeric" placeholder="1234" value="${esc((cur.last4 || []).join(', '))}"></label>
-      <div class="row" style="gap:8px">
-        <label class="field grow"><span>Statement day (credit)</span><input name="stmtDay" type="number" inputmode="numeric" min="1" max="31" placeholder="e.g. 15" value="${esc(cur.stmtDay ?? '')}"></label>
-        <label class="field grow"><span>Days to pay after it</span><input name="dueOffsetDays" type="number" inputmode="numeric" min="0" max="60" placeholder="20" value="${esc(cur.dueOffsetDays ?? '')}"></label>
-      </div>
-      <div class="row" style="gap:8px">
-        <label class="field grow"><span>Credit limit ₹ (optional)</span><input name="limitRupees" inputmode="numeric" placeholder="1,00,000" value="${cur.limitPaise != null ? esc(String(cur.limitPaise / 100)) : ''}"></label>
-        <label class="field grow"><span>Expiry MM/YY (optional)</span><input name="expiry" placeholder="08/29" maxlength="5" value="${esc(cur.expiry || '')}"></label>
-      </div>
-      <div class="small muted">${isGoogle() ? 'Saved on this phone and in your Google Drive backup.' : 'Saved in your own Google Sheet.'} Your card type missing? Ask the person who set up CardBrain for you to add it.</div>
-      <div class="btns" style="margin-top:0"><button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add card'}</button>${editing ? '<button class="btn ghost" type="button" data-action="card-cancel">Cancel</button>' : ''}</div>
+      ${steps}
+      ${details}
     </form>`;
 }
 
@@ -1476,10 +1560,14 @@ async function saveProfile(profile, msg) {
 
 async function submitCard(form) {
   const f = Object.fromEntries(new FormData(form));
-  const id = app.cardEdit || f.id;
+  const id = app.cardEdit || f.id || app.cardPick?.id;
   try {
     const profile = E.profileWithCard(app.state.profile || { accounts: {} }, app.baseRules, { ...f, id });
-    await saveProfile(profile, app.cardEdit ? 'Card updated' : 'Card added. Run Backfill 120 days to read its past alerts.');
+    const bank = (app.baseRules.accounts.find((a) => a.id === id) || {}).bank;
+    const added = ALERT_BANKS.includes(bank) ? 'Card added. Run Backfill 120 days to read its past alerts.' : 'Card added. Log its spends by hand for now.';
+    await saveProfile(profile, app.cardEdit ? 'Card updated' : added);
+    app.cardPick = null;
+    app.cardDraft = null;
   } catch (e) {
     toast(e.message);
   }
@@ -1611,11 +1699,26 @@ document.addEventListener('click', async (ev) => {
   switch (a) {
     case 'card-edit':
       app.cardEdit = el.dataset.id;
+      app.cardDraft = null;
       render();
       document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       break;
     case 'card-cancel':
       app.cardEdit = null;
+      render();
+      break;
+    case 'card-bank':
+      keepCardDraft();
+      app.cardPick = { bank: el.dataset.bank };
+      {
+        const kinds = ['credit', 'debit'].filter((k) => pickableTypes().some((t) => t.bank === el.dataset.bank && t.type === k));
+        if (kinds.length === 1) app.cardPick.kind = kinds[0];
+      }
+      render();
+      break;
+    case 'card-kind':
+      keepCardDraft();
+      app.cardPick = { bank: app.cardPick?.bank, kind: el.dataset.kind };
       render();
       break;
     case 'card-remove': {
@@ -1944,6 +2047,12 @@ document.addEventListener('change', async (ev) => {
     app.filter[f.dataset.filter] = f.value;
     app.activityLimit = 150;
     return render();
+  }
+  if (ev.target.matches('[data-card-type]')) {
+    keepCardDraft();
+    app.cardPick = { ...app.cardPick, id: ev.target.value || undefined };
+    render();
+    return;
   }
   const tc = ev.target.closest('[data-txn-category]');
   if (tc) {

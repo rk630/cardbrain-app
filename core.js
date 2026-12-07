@@ -22,7 +22,7 @@ const core = (function () {
 // =====================================================================================
 
 var SCHEMA_VERSION = 1;
-var BACKEND_VERSION = '2026-12-06.8';
+var BACKEND_VERSION = '2026-12-07.1';
 /** Gmail check interval for the time-driven trigger (Apps Script allows 1, 5, 10, 15 or 30). */
 var INGEST_EVERY_MIN = 5;
 
@@ -68,6 +68,9 @@ var SENDERS = {
   ICICI: ['credit_cards@icici.bank.in', 'credit_cards@icicibank.com']
 };
 
+/** Banks a user may add cards for. Alerts are read only for banks in SENDERS; the rest are tracked from manual logs. */
+var KNOWN_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI', 'KOTAK', 'IDFC', 'AU', 'INDUSIND', 'AMEX', 'HSBC', 'SC', 'YES', 'RBL', 'FEDERAL', 'BOB', 'ONECARD'];
+
 var VALID_CHANNELS = ['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm'];
 var VALID_STATUSES = ['pending', 'confirmed', 'declined', 'deleted'];
 var TOLERANCE_CATEGORIES = ['dining', 'fuel', 'travel'];
@@ -109,7 +112,10 @@ var SEED_MERCHANT_RULES = [
   [70, 'VYSYARAJU', 'contains', 'Vysyaraju Jewellers', 'jewellery', 'pos'],
   [70, 'TANISHQ', 'contains', 'Tanishq', 'jewellery', 'pos'],
   [70, 'MALABAR', 'contains', 'Malabar Gold', 'jewellery', 'pos'],
-  [80, '\\b(FUEL|PETROL|IOCL|HPCL|BPCL|INDIAN OIL|BHARAT PETROLEUM|HINDUSTAN PETROLEUM)\\b', 'regex', 'Fuel', 'fuel', 'pos'],
+  [78, '\\b(IOCL|INDIAN ?OIL)\\b', 'regex', 'IOCL', 'fuel', 'pos'],
+  [78, '\\b(HPCL|HINDUSTAN PETROLEUM)\\b', 'regex', 'HPCL', 'fuel', 'pos'],
+  [78, '\\b(BPCL|BHARAT PETROLEUM)\\b', 'regex', 'BPCL', 'fuel', 'pos'],
+  [80, '\\b(FUEL|PETROL|FILLING STATION|SERVICE STATION)\\b', 'regex', 'Fuel', 'fuel', 'pos'],
   [80, 'BESCOM', 'contains', 'BESCOM', 'utilities', 'online'],
   [80, 'AIRTEL', 'contains', 'Airtel', 'telecom', 'online'],
   [80, '\\bJIO\\b|RELIANCE ?JIO', 'regex', 'Jio', 'telecom', 'online']
@@ -148,7 +154,7 @@ function validateProfile(p) {
     var a = p.accounts[id] || {};
     if (!/^[A-Z][A-Z0-9_]{2,19}$/.test(id)) return { ok: false, error: 'profile_card_id' };
     var bank = String(a.bank || '').toUpperCase();
-    if (!SENDERS[bank]) return { ok: false, error: 'profile_bank_' + id };
+    if (KNOWN_BANKS.indexOf(bank) < 0) return { ok: false, error: 'profile_bank_' + id };
     var last4 = digits4(a.last4);
     var aliases = digits4(a.aliases);
     if (!last4 || !last4.length || !aliases) return { ok: false, error: 'profile_last4_' + id };
@@ -1464,6 +1470,6 @@ function actionConfig_(req) {
   return { ok: true };
 }
 
-return { BACKEND_VERSION, SENDERS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, setCardMap: function (m) { CARD_MAP = m || {}; } };
+return { BACKEND_VERSION, SENDERS, KNOWN_BANKS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, setCardMap: function (m) { CARD_MAP = m || {}; } };
 })();
 export default core;
