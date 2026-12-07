@@ -2346,40 +2346,52 @@
       "upi": true,
       "buckets": [
         {
-          "id": "sm_upi_3",
-          "label": "super.money app UPI Scan & Pay 3% (bonus ≤ base cashback)",
+          "id": "sm_3pct",
+          "label": "super.money UPI 3%",
           "currency": "real",
           "rate": 0.03,
-          "merchants": [
-            "super.money"
-          ],
+          "minTxnPaise": 10000,
           "channels": [
-            "upi_other"
-          ]
+            "upi_supermoney",
+            "upi_unknown"
+          ],
+          "excludeSet": "axis_sm",
+          "capRule": {
+            "type": "unlock",
+            "floorPaise": 10000,
+            "ratioOf": "sm_1pct"
+          }
         },
         {
-          "id": "base_1",
-          "label": "1% cashback",
+          "id": "sm_1pct",
+          "label": "Other UPI / card 1%",
           "currency": "real",
           "rate": 0.01,
-          "excludeCategories": [
-            "fuel",
-            "rent",
-            "wallet",
-            "govt",
-            "gift_card",
-            "emi",
-            "card_bill",
-            "transit_tolls"
-          ]
+          "minTxnPaise": 10000,
+          "channels": [
+            "upi_other",
+            "pos",
+            "online"
+          ],
+          "excludeSet": "axis_sm"
         }
       ],
       "perks": [
         {
           "kind": "other",
+          "label": "3% in the super.money app is credited only up to 1% of your other card spends (at least ₹100) each statement; the rest waits until you spend more elsewhere"
+        },
+        {
+          "kind": "other",
           "label": "3% on UPI Scan & Pay through the super.money app; 1% elsewhere"
         }
       ],
+      "unlock": {
+        "floorPaise": 10000,
+        "rate3": 0.03,
+        "rate1": 0.01,
+        "minTxnPaise": 10000
+      },
       "asOf": "2026-01",
       "confidence": "low"
     },

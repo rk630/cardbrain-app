@@ -581,8 +581,13 @@ export function smMetrics(M, O, u) {
   };
 }
 
+/** The super.money-style card (3% in its app, credited only up to 1% of other spends): any account with `unlock`. */
+export function smAccountOf(rules) {
+  return (rules?.accounts || []).find((a) => a.unlock) || null;
+}
+
 function axisSmFromCtx(ctx) {
-  const account = accountById(ctx.rules, 'AXIS_SM');
+  const account = smAccountOf(ctx.rules);
   if (!account) return null;
   const u = account.unlock;
   const range = periodRange('stmt_cycle', ctx.now, account);
@@ -591,7 +596,7 @@ function axisSmFromCtx(ctx) {
   let O = 0;
   let unknownCount = 0;
   let unknownPaise = 0;
-  for (const t of ctx.txnsFor('AXIS_SM')) {
+  for (const t of ctx.txnsFor(account.id)) {
     if (!inRange(t, range)) continue;
     const A = Number(t.amount_paise);
     if (Math.abs(A) < u.minTxnPaise) continue; // under Rs 100 earns 0 and adds 0 to O
@@ -835,7 +840,7 @@ function scoreRoute(ctx, account, spend) {
     r.warnings.push(`Card expired ${account.expiry}`);
   }
 
-  if (account.id === 'AXIS_SM') {
+  if (account.unlock) {
     scoreAxisSm(ctx, account, spend, r);
   } else {
     const b = bucketFor(ctx.rules, account, spend);
@@ -940,9 +945,9 @@ function routesFor(account, spend) {
   const mode = spend.mode;
   if (mode === 'qr') {
     if (!account.upi) return [];
-    return account.id === 'AXIS_SM' ? ['upi_supermoney', 'upi_other'] : ['upi_other'];
+    return account.unlock ? ['upi_supermoney', 'upi_other'] : ['upi_other'];
   }
-  if (account.id === 'AXIS_SM') return spend.upiOk ? [mode, 'upi_supermoney'] : [mode];
+  if (account.unlock) return spend.upiOk ? [mode, 'upi_supermoney'] : [mode];
   return [mode];
 }
 
@@ -1210,15 +1215,16 @@ export function vaultSummary(state, rules, opts = {}) {
 export function inboxItems(state, rules, opts = {}) {
   const now = toMs(opts.now ?? Date.now());
   const txns = (Array.isArray(state?.txns) ? state.txns : []).filter(Boolean);
+  const smId = rules ? smAccountOf(rules)?.id : 'AXIS_SM';
   const untagged = txns
-    .filter((t) => t.account_id === 'AXIS_SM' && t.channel === 'upi_unknown' && t.status !== 'declined' && t.status !== 'deleted')
+    .filter((t) => t.account_id === smId && t.channel === 'upi_unknown' && t.status !== 'declined' && t.status !== 'deleted')
     .sort((a, b) => toMs(b.txn_ts) - toMs(a.txn_ts));
   const stale = txns
     .filter((t) => t.status === 'pending' && (t.source || 'manual').startsWith('manual') && now - toMs(t.txn_ts) > 24 * HOUR)
     .sort((a, b) => toMs(a.txn_ts) - toMs(b.txn_ts));
   const unparsedCount = Number(state?.inbox?.unparsedCount ?? state?.unparsedCount ?? 0);
   // Only the current super.money statement cycle feeds the unlock meter; older untagged rows are history.
-  const sm = rules ? accountById(rules, 'AXIS_SM') : null;
+  const sm = rules ? smAccountOf(rules) : null;
   const cycle = sm ? periodRange('stmt_cycle', now, sm) : null;
   const inCycle = (t) => !cycle || (toMs(t.txn_ts) >= cycle.start.getTime() && toMs(t.txn_ts) < cycle.end.getTime());
   const untaggedCurrent = untagged.filter(inCycle);

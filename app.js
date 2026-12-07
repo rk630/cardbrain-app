@@ -170,7 +170,7 @@ function refreshRules() {
   app.rules = E.applyProfile(app.baseRules, profile);
   rulesFor = { base: app.baseRules, profile };
 }
-const smLast4 = () => E.accountById(app.rules, 'AXIS_SM')?.last4[0] ?? '';
+const smLast4 = () => E.smAccountOf(app.rules)?.last4[0] ?? '';
 
 /** State the engine sees: server config overlaid with this device's unsynced edits. */
 function engineState() {
@@ -818,7 +818,7 @@ function viewNow() {
     }
 
     ${sm || gates.length ? `<div class="cols">${sm ? `<section>
-    <h2>${esc(E.accountById(app.rules, 'AXIS_SM')?.short ?? '')} ••${esc(smLast4())} unlock meter</h2>
+    <h2>${esc(E.smAccountOf(app.rules)?.short ?? '')} ••${esc(smLast4())} unlock meter</h2>
     <div class="card stack">
       <div class="row between small"><span class="muted">Other UPI / card spend (O) toward the ₹10,000 floor</span><span class="num">${money(sm.O)} / ${money(floor)}</span></div>
       ${bar(sm.O / floor, sm.O >= floor ? '' : 'violet')}
@@ -847,7 +847,7 @@ function viewNow() {
 }
 
 function pickPrimary(p, spend) {
-  const isSm = p.accountId === 'AXIS_SM';
+  const isSm = p.accountId === E.smAccountOf(app.rules)?.id;
   const smOther = p.routes?.find((r) => r.channel !== 'upi_supermoney');
   const smApp = p.routes?.find((r) => r.channel === 'upi_supermoney');
   const otherLabel = spend.mode === 'qr' ? 'GPay/PhonePe' : spend.mode === 'pos' ? 'POS / GPay' : 'Card / GPay';

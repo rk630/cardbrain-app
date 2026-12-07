@@ -86,7 +86,7 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       inbox: {
         unparsedCount: unparsed.length,
         unparsed: unparsed.slice(-200).reverse().map((u) => ({ ...u })),
-        untaggedCount: db.txns.filter((t) => t.account_id === 'AXIS_SM' && t.channel === 'upi_unknown' && t.status === 'confirmed').length,
+        untaggedCount: db.txns.filter((t) => core.SM_IDS.includes(t.account_id) && t.channel === 'upi_unknown' && t.status === 'confirmed').length,
         stalePendingCount: db.txns.filter((t) => t.status === 'pending' && n - new Date(t.txn_ts).getTime() > 864e5).length,
       },
     };

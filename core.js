@@ -22,7 +22,7 @@ const core = (function () {
 // =====================================================================================
 
 var SCHEMA_VERSION = 1;
-var BACKEND_VERSION = '2026-12-07.2';
+var BACKEND_VERSION = '2026-12-07.3';
 /** Gmail check interval for the time-driven trigger (Apps Script allows 1, 5, 10, 15 or 30). */
 var INGEST_EVERY_MIN = 5;
 
@@ -70,6 +70,9 @@ var SENDERS = {
 
 /** Banks a user may add cards for. Alerts are read only for banks in SENDERS; the rest are tracked from manual logs. */
 var KNOWN_BANKS = ['AXIS', 'SBI', 'HDFC', 'ICICI', 'KOTAK', 'IDFC', 'AU', 'INDUSIND', 'AMEX', 'HSBC', 'SC', 'YES', 'RBL', 'FEDERAL', 'BOB', 'PNB', 'UNION', 'ONECARD'];
+
+/** super.money cards: their UPI alerts can't tell the super.money app from other apps (tagged in the Inbox). */
+var SM_IDS = ['AXIS_SM', 'AXIS_SUPERMONEY'];
 
 var VALID_CHANNELS = ['online', 'pos', 'upi_supermoney', 'upi_other', 'upi_unknown', 'atm'];
 var VALID_STATUSES = ['pending', 'confirmed', 'declined', 'deleted'];
@@ -568,7 +571,7 @@ function enrichRow(row, rules) {
   var m = applyMerchantRules(rules, row.merchant_raw);
   row.merchant = m.merchant;
   row.category = m.category;
-  if (row.account_id === 'AXIS_SM') row.channel = 'upi_unknown';
+  if (SM_IDS.indexOf(row.account_id) >= 0) row.channel = 'upi_unknown';
   else if (/^UPI[-\s]/i.test(row.merchant_raw)) row.channel = 'upi_other';
   else row.channel = m.channel_hint || 'pos';
   return row;
@@ -1241,7 +1244,7 @@ function buildState_(since, cfg) {
         reason: String(u.reason || '')
       };
     }),
-    untaggedCount: txns.filter(function (t) { return t.account_id === 'AXIS_SM' && t.channel === 'upi_unknown' && t.status === 'confirmed'; }).length,
+    untaggedCount: txns.filter(function (t) { return SM_IDS.indexOf(t.account_id) >= 0 && t.channel === 'upi_unknown' && t.status === 'confirmed'; }).length,
     stalePendingCount: txns.filter(function (t) { return t.status === 'pending' && nowMs - new Date(t.txn_ts).getTime() > 86400000; }).length
   };
   var strip = function (rows) { return rows.map(function (r) { delete r._row; return r; }); };
@@ -1470,6 +1473,6 @@ function actionConfig_(req) {
   return { ok: true };
 }
 
-return { BACKEND_VERSION, SENDERS, KNOWN_BANKS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, setCardMap: function (m) { CARD_MAP = m || {}; } };
+return { BACKEND_VERSION, SENDERS, KNOWN_BANKS, SM_IDS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, setCardMap: function (m) { CARD_MAP = m || {}; } };
 })();
 export default core;
