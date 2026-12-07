@@ -53,6 +53,20 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
   };
   const nowIso = () => new Date(now()).toISOString();
 
+  /** A bank from a card id (HDFC_MILLENNIA -> HDFC). */
+  const bankOfId = (id) => {
+    const b = String(id || '').split('_')[0];
+    return core.KNOWN_BANKS.includes(b) ? b : null;
+  };
+
+  /** Alerts already read for a card that was later removed: offered again by "Find my cards". */
+  function orphanAlerts() {
+    const accounts = db.profile.accounts || {};
+    return db.txns
+      .filter((t) => t.source === 'gmail' && t.card_last4 && !accounts[t.account_id] && bankOfId(t.account_id))
+      .map((t) => ({ bank: bankOfId(t.account_id), kind: /DEBIT|_DC$/.test(t.account_id) ? 'debit' : 'credit', reason: `unknown_card_${t.card_last4}`, received_at: t.txn_ts, subject: '', snippet: '' }));
+  }
+
   function state() {
     const monthly = {};
     for (const t of db.txns) {
@@ -82,6 +96,7 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       bills: clone(db.bills.slice(-300)),
       profile: clone(db.profile),
       profileSource: 'sheet',
+      discovered: core.discoverCards([...db.unparsed, ...orphanAlerts()], db.profile),
       config: { haircuts: db.config.haircuts, active_gates: db.config.active_gates, gate_values: db.config.gate_values, schema_version: 1 },
       inbox: {
         unparsedCount: unparsed.length,
@@ -121,7 +136,19 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       next = page.next;
     } while (next && ids.length < 5000);
     // Alerts that could not be read before (e.g. a card added later) are retried on every check, wherever they are.
-    for (const u of db.unparsed.slice(-200)) if (!u.message_id.startsWith('sms:') && !ids.includes(u.message_id)) ids.push(u.message_id);
+    // So are all alerts of a card that was just added (found by "Find my cards"), however old.
+    const cardMap = core.cardMapFromProfile(db.profile);
+    const nowKnown = (u) => {
+      const m = String(u.reason || '').match(/unknown_card_(\d{4})$/);
+      return !!m && !!(cardMap[core.bankFromSender(u.from)] || {})[m[1]];
+    };
+    const retry = new Set(ids);
+    for (const u of [...db.unparsed.slice(-200), ...db.unparsed.filter(nowKnown)]) {
+      if (!u.message_id.startsWith('sms:') && !retry.has(u.message_id)) {
+        retry.add(u.message_id);
+        ids.push(u.message_id);
+      }
+    }
     const unparsedIds = new Set(db.unparsed.map((u) => u.message_id));
     const billIds = new Set(db.bills.map((b) => b.message_id));
     const todo = ids.filter((id) => !db.seen[id] && !billIds.has(id));
@@ -388,6 +415,13 @@ export function createLocalBackend({ store, gmail, now = () => Date.now(), onCha
       if (!v.ok) return v;
       db.profile = clone(v.profile);
       core.setCardMap(core.cardMapFromProfile(db.profile));
+      // A card added again (maybe as another type): its earlier alerts follow it.
+      const map = core.cardMapFromProfile(db.profile);
+      for (const t of db.txns) {
+        if (db.profile.accounts[t.account_id] || !t.card_last4) continue;
+        const id = (map[bankOfId(t.account_id)] || {})[t.card_last4];
+        if (id) t.account_id = id;
+      }
       await save();
       return { ok: true, profile: clone(db.profile), profileSource: 'sheet' };
     },

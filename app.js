@@ -319,6 +319,7 @@ function mergeState(j) {
     schemaVersion: j.schemaVersion,
     profile: j.profile || s.profile || null,
     profileSource: j.profileSource || s.profileSource || null,
+    discovered: j.discovered || [],
     backendVersion: j.backendVersion || null,
   });
 }
@@ -397,8 +398,7 @@ async function googleSignIn() {
     app.tab = 'settings';
     app.settingsPage = 'cards';
     render();
-    setTimeout(() => document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-    toast('Signed in. Now add your cards.');
+    toast('Signed in. Let CardBrain find your cards.');
   }
 }
 
@@ -1460,6 +1460,70 @@ function keepCardDraft() {
   if (form) app.cardDraft = { ...app.cardDraft, ...Object.fromEntries(new FormData(form)) };
 }
 
+const DISMISSED = 'cb.dismissedCards';
+const dismissedCards = () => new Set(JSON.parse(localStorage.getItem(DISMISSED) || '[]'));
+const typeShort = (t) => t?.short || String(t?.name || '').replace(/\s+(?:Credit|Debit) Card.*$/i, '');
+
+/** Cards seen in Gmail but not added yet, each with a best-guess type and what is still missing. */
+function foundCards() {
+  const dismissed = dismissedCards();
+  const types = pickableTypes();
+  const have = app.state.profile?.accounts || {};
+  const used = new Set();
+  return (app.state.discovered || [])
+    .filter((c) => !dismissed.has(`${c.bank}:${c.last4}`))
+    .map((c) => {
+      const g = E.guessCardType(types, c.bank, c.kind, c.hint);
+      const type = types.find((t) => t.id === g.id) || null;
+      const clash = !type || !!have[type.id] || used.has(type.id);
+      const ready = !!type && !clash && (g.guessed || c.kind === 'debit') && (c.kind === 'debit' || !!c.stmtDay);
+      if (ready) used.add(type.id);
+      return { ...c, key: `${c.bank}:${c.last4}`, type, guessed: g.guessed, ready };
+    });
+}
+
+function foundBlock() {
+  if (!isGoogle() || app.cardEdit) return '';
+  const found = foundCards();
+  const busy = app.backfill && !/complete|failed|Paused/.test(app.backfill.status);
+  const nCards = Object.keys(app.state.profile?.accounts || {}).length;
+  const status = app.backfill ? `<div class="small muted">${esc(app.backfill.status)}</div>` : '';
+  if (!found.length) {
+    if (nCards && !app.discoverAsked) return '';
+    return `<div class="card stack found">
+      <div><strong>${app.discoverRan ? 'No new cards found' : 'Find my cards automatically?'}</strong></div>
+      <div class="small muted">${
+        app.discoverRan
+          ? 'No alert e-mails from cards you haven\'t added yet. Add any other card below.'
+          : 'CardBrain reads the last 120 days of Axis, SBI, HDFC and ICICI alert e-mails on this phone and lists every credit and debit card it sees. You check each one before it is added. Other banks: add them below.'
+      }</div>
+      ${status}
+      ${app.discoverRan ? '' : `<button class="btn primary block" data-action="card-discover" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find my cards'}</button>`}
+    </div>`;
+  }
+  const ready = found.filter((c) => c.ready);
+  const bankName = (b) => (b === 'AXIS' ? 'Axis' : b);
+  const rows = found
+    .map((c) => {
+      const what = c.type && c.guessed ? esc(c.type.name) : c.kind === 'debit' ? 'Debit card' : 'Card type not named in the e-mails: pick it';
+      const stmt = c.kind === 'debit' ? '' : c.stmtDay ? ` · statement ${c.stmtDayFrom === 'statement_date' ? 'on' : '≈'} the ${ordinal(c.stmtDay)}` : ' · statement day: enter it';
+      return `<div class="list-item"><div class="grow"><strong>${esc(bankName(c.bank))} ${c.kind} card <span class="last4">••${esc(c.last4)}</span></strong>
+          <div class="small ${c.type && c.guessed ? '' : 'muted'}">${what}</div>
+          <div class="small muted">${c.alerts} alert${c.alerts === 1 ? '' : 's'}${c.statements ? ` · ${c.statements} statement${c.statements === 1 ? '' : 's'}` : ''}${c.lastAt ? ` · last ${fmtDate(c.lastAt)}` : ''}${stmt}</div></div>
+        <button class="btn sm" data-action="card-found-setup" data-key="${esc(c.key)}">Check</button>
+        <button class="btn sm ghost" data-action="card-found-dismiss" data-key="${esc(c.key)}" aria-label="Not my card">Not mine</button></div>`;
+    })
+    .join('');
+  return `<div class="card stack found">
+      <div><strong>Found in your Gmail</strong> <span class="tag">${found.length}</span></div>
+      <div class="small muted">Card types and statement days are read from your e-mails. ≈ means a guess from the e-mail date: tap Check to change anything.</div>
+      ${rows}
+      ${status}
+      ${ready.length ? `<button class="btn primary block" data-action="card-found-all">${ready.length === found.length ? (ready.length === 1 ? 'Add this card' : `Add all ${ready.length} cards`) : `Add the ${ready.length === 1 ? 'ready card' : `${ready.length} ready cards`}`}</button>` : ''}
+      ${ready.length < found.length ? '<div class="small muted">Tap Check to pick the card type or enter the statement day, then Add card.</div>' : ''}
+    </div>`;
+}
+
 /** Settings > My cards: only for users whose cards are saved with their data (Google sign-in or their own Sheet). */
 function myCardsBlock() {
   if (isDemo() || !isConfigured() || app.state.profileSource !== 'sheet') return '';
@@ -1537,10 +1601,14 @@ function myCardsBlock() {
     : editing
       ? ''
       : '<div class="small muted">Can\'t find your card? Pick "Other … card": spends, bills and limits are tracked, without reward suggestions.</div>';
+  const findMore = isGoogle() && mine.length && !app.discoverAsked && !foundCards().length
+    ? '<button class="btn sm ghost" data-action="card-discover-ask">Find more cards in Gmail</button>'
+    : '';
   return `<h2>My cards</h2>
-    <div class="card stack">${list}</div>
+    ${foundBlock()}
+    <div class="card stack">${list}${findMore}</div>
     <form class="card stack" data-form="card" autocomplete="off">
-      <div><strong>${editing ? `Edit ${esc(cur.name)}` : 'Add a card'}</strong></div>
+      <div><strong>${editing ? `Edit ${esc(cur.name)}` : app.cardFrom && cur.last4 === app.cardFrom.last4 ? `Add your ${esc(app.cardFrom.label)}` : 'Add a card'}</strong></div>
       ${steps}
       ${details}
     </form>`;
@@ -1569,7 +1637,8 @@ async function submitCard(form) {
   try {
     const profile = E.profileWithCard(app.state.profile || { accounts: {} }, app.baseRules, { ...f, id });
     const bank = (app.baseRules.accounts.find((a) => a.id === id) || {}).bank;
-    const added = ALERT_BANKS.includes(bank) ? 'Card added. Run Backfill 120 days to read its past alerts.' : 'Card added. Log its spends by hand for now.';
+    const wasFound = (app.state.discovered || []).some((c) => c.bank === bank && String(f.last4 || '').includes(c.last4));
+    const added = wasFound ? 'Card added. Reading its past alerts…' : ALERT_BANKS.includes(bank) ? 'Card added. Run Backfill 120 days to read its past alerts.' : 'Card added. Log its spends by hand for now.';
     await saveProfile(profile, app.cardEdit ? 'Card updated' : added);
     app.cardPick = null;
     app.cardDraft = null;
@@ -1806,6 +1875,54 @@ document.addEventListener('click', async (ev) => {
       app.cardEdit = null;
       render();
       break;
+    case 'card-discover-ask':
+      app.discoverAsked = true;
+      app.discoverRan = false;
+      render();
+      break;
+    case 'card-discover':
+      app.discoverAsked = true;
+      await runBackfill();
+      app.discoverRan = true;
+      {
+        const n = foundCards().length;
+        toast(n ? `Found ${n} card${n === 1 ? '' : 's'}. Check them, then add.` : 'No new cards found in your alert e-mails');
+      }
+      render();
+      break;
+    case 'card-found-dismiss': {
+      const d = dismissedCards();
+      d.add(el.dataset.key);
+      localStorage.setItem(DISMISSED, JSON.stringify([...d]));
+      render();
+      break;
+    }
+    case 'card-found-setup': {
+      const c = foundCards().find((x) => x.key === el.dataset.key);
+      if (!c) break;
+      const id = c.type && !app.state.profile?.accounts?.[c.type.id] ? c.type.id : undefined;
+      app.cardEdit = null;
+      app.cardPick = { bank: c.bank, kind: c.kind, id: c.guessed || c.kind === 'debit' ? id : undefined };
+      app.cardDraft = { name: c.type && c.guessed ? typeShort(c.type) : '', last4: c.last4, stmtDay: c.stmtDay ?? '' };
+      app.cardFrom = { last4: c.last4, label: `${c.bank === 'AXIS' ? 'Axis' : c.bank} ${c.kind} card ••${c.last4}` };
+      render();
+      setTimeout(() => document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      break;
+    }
+    case 'card-found-all': {
+      let profile = app.state.profile || { accounts: {} };
+      const added = [];
+      for (const c of foundCards().filter((x) => x.ready)) {
+        try {
+          profile = E.profileWithCard(profile, app.baseRules, { id: c.type.id, name: typeShort(c.type), last4: c.last4, stmtDay: c.stmtDay, dueOffsetDays: '', limitRupees: '' });
+          added.push(c);
+        } catch {
+          /* left in the list for Check */
+        }
+      }
+      if (added.length) await saveProfile(profile, `${added.length} card${added.length === 1 ? '' : 's'} added. Reading their past alerts…`);
+      break;
+    }
     case 'card-bank':
       keepCardDraft();
       app.cardPick = { bank: el.dataset.bank };

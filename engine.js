@@ -1303,3 +1303,27 @@ export function cycleWindows(rules, opts = {}) {
     return { account_id: a.id, period_key: r.key, start: r.start.toISOString(), end: r.end.toISOString() };
   });
 }
+
+/**
+ * Best guess at a found card's type from its e-mails' subjects and text (statement e-mails often name the product).
+ * Returns { id, guessed } where guessed is false when it fell back to the bank's general credit/debit type.
+ */
+export function guessCardType(types, bank, kind, hint) {
+  const pool = (types || []).filter((t) => t.bank === bank && t.type === kind);
+  const text = String(hint || '');
+  let best = null;
+  for (const t of pool) {
+    if (/^Other |\(standard\)/.test(t.name)) continue;
+    const phrase = t.name
+      .replace(/\(.*?\)/g, ' ')
+      .replace(/\b(?:HDFC|SBI|ICICI|Axis|Bank|Card|Credit|Debit|Edition|Metal)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (phrase.length < 3) continue;
+    const re = new RegExp(`(?:^|[^A-Za-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}(?![A-Za-z0-9])`, 'i');
+    if (re.test(text) && (!best || phrase.length > best.len)) best = { id: t.id, len: phrase.length };
+  }
+  if (best) return { id: best.id, guessed: true };
+  const general = pool.find((t) => (kind === 'debit' ? /\(standard\)/ : /^Other /).test(t.name)) || pool.find((t) => /^Other |\(standard\)/.test(t.name));
+  return { id: general?.id || null, guessed: false };
+}

@@ -22,7 +22,7 @@ const core = (function () {
 // =====================================================================================
 
 var SCHEMA_VERSION = 1;
-var BACKEND_VERSION = '2026-12-07.3';
+var BACKEND_VERSION = '2026-12-07.4';
 /** Gmail check interval for the time-driven trigger (Apps Script allows 1, 5, 10, 15 or 30). */
 var INGEST_EVERY_MIN = 5;
 
@@ -216,6 +216,51 @@ function cardMapFromProfile(p) {
     (a.last4 || []).concat(a.aliases || []).forEach(function (l) { map[bank][String(l)] = id; });
   });
   return map;
+}
+
+/**
+ * Cards seen in alert, statement or payment e-mails that are not in the profile yet, from Unparsed rows
+ * ({ from, subject, snippet, reason, received_at }; or { bank, kind } for alerts already read). Each: { bank, last4, kind, alerts, statements, lastAt,
+ * stmtDay, stmtDayFrom ('statement_date' | 'email_date' | null), hint (subjects and text, for guessing the card type) }.
+ */
+function discoverCards(rows, profile) {
+  var known = cardMapFromProfile(profile || { accounts: {} });
+  var found = {};
+  (rows || []).forEach(function (u) {
+    var m = String(u.reason || '').match(/^(?:bill_(statement|payment)_)?unknown_card_(\d{4})$/);
+    if (!m) return;
+    var snippet = String(u.snippet || '');
+    var bank = u.bank || (u.from === 'sms' ? bankFromText(snippet) : bankFromSender(u.from));
+    if (!bank || (known[bank] || {})[m[2]]) return;
+    var key = bank + ':' + m[2];
+    var c = found[key] || (found[key] = { bank: bank, last4: m[2], kind: null, alerts: 0, statements: 0, lastAt: '', stmtDay: null, stmtDayFrom: null, stmtAt: '', hint: '' });
+    var at = String(u.received_at || '');
+    if (at > c.lastAt) c.lastAt = at;
+    var text = String(u.subject || '') + '\n' + snippet;
+    if (c.hint.length < 2400) c.hint += String(u.subject || '') + '\n' + snippet.slice(0, 300) + '\n';
+    if (m[1]) {
+      c.kind = 'credit';
+      if (m[1] !== 'statement') return;
+      c.statements++;
+      if (at < c.stmtAt) return;
+      c.stmtAt = at;
+      var sd = snippet.match(/Statement\s+(?:Date|generated on|dated)\s*(?:is|:|-)?\s*(\d{1,2}[\/\-. ]\d{1,2}[\/\-. ]\d{2,4}|\d{1,2}[\s\-]*[A-Za-z]{3,9}[\s\-,]*\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s*\d{2,4})/i);
+      var ymd = sd ? looseDate(sd[1]) : '';
+      if (ymd) {
+        c.stmtDay = +ymd.slice(8, 10);
+        c.stmtDayFrom = 'statement_date';
+      } else if (at) {
+        c.stmtDay = istYmd(Date.parse(at))[2];
+        c.stmtDayFrom = 'email_date';
+      }
+    } else {
+      c.alerts++;
+      if (!c.kind) c.kind = u.kind || (/debit card/i.test(text) && !/credit card/i.test(text) ? 'debit' : 'credit');
+    }
+  });
+  return Object.keys(found)
+    .map(function (k) { var c = found[k]; delete c.stmtAt; c.kind = c.kind || 'credit'; return c; })
+    .sort(function (a, b) { return (b.alerts + b.statements) - (a.alerts + a.statements) || (a.lastAt < b.lastAt ? 1 : -1); });
 }
 
 function normalizeText(s) {
@@ -1473,6 +1518,6 @@ function actionConfig_(req) {
   return { ok: true };
 }
 
-return { BACKEND_VERSION, SENDERS, KNOWN_BANKS, SM_IDS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, setCardMap: function (m) { CARD_MAP = m || {}; } };
+return { BACKEND_VERSION, SENDERS, KNOWN_BANKS, SM_IDS, VALID_CHANNELS, VALID_STATUSES, validateProfile, cardMapFromProfile, normalizeText, htmlToText, looksEmpty, parseAlert, normCategory, seedRuleObjects, enrichRow, reconcileAlert, findAlertForManual, hashString, gmailQuery, istYmd, discoverCards, bankFromSender, setCardMap: function (m) { CARD_MAP = m || {}; } };
 })();
 export default core;
