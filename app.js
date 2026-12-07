@@ -395,6 +395,7 @@ async function googleSignIn() {
   await sync({ full: true, quiet: false });
   if (first && !Object.keys(app.state.profile?.accounts || {}).length) {
     app.tab = 'settings';
+    app.settingsPage = 'cards';
     render();
     setTimeout(() => document.querySelector('[data-form=card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     toast('Signed in. Now add your cards.');
@@ -734,7 +735,7 @@ function noCardsBanner() {
   if (isDemo() || !isConfigured() || app.rules.accounts.length) return '';
   return `<div class="card banner stack">
     <div><strong>Add your cards.</strong> <span class="muted">CardBrain needs each card's type, last 4 digits and statement day to read your alerts and pick the best card.</span></div>
-    <div class="btns"><button class="btn primary" data-action="tab" data-tab="settings">Open Settings → My cards</button></div>
+    <div class="btns"><button class="btn primary" data-action="tab" data-tab="settings" data-page="cards">Open My cards</button></div>
   </div>`;
 }
 
@@ -1610,20 +1611,30 @@ function accountBlock(url, hasToken) {
     <details class="card" style="margin-top:10px"><summary class="small muted">Advanced: use your own Apps Script backend</summary>${scriptForm}</details>`;
 }
 
-function viewSettings() {
+/** Small line icons for the Settings menu (stroke = currentColor). */
+const SET_ICON = {
+  health: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  cards: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+  sync: '<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',
+  appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+  privacy: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  data: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  scoring: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+};
+const setIcon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ICON[k] || ''}</svg>`;
+/** A block's own heading is replaced by the page header. */
+const noTitle = (html) => html.replace(/^\s*<h2>[\s\S]*?<\/h2>/, '');
+
+/** Settings is a menu of sections; each opens on its own page (side by side on wide screens). */
+function settingsPages() {
   const cfg = E.effectiveConfig(app.rules, engineState());
   const url = localStorage.getItem(LS.url) || '';
   const hasToken = !!localStorage.getItem(LS.token);
-  const haircuts = Object.entries(cfg.haircuts)
-    .map(([k, v]) => `<label class="field"><span>${esc(currencyLabel(k))}</span><input type="number" step="0.01" min="0" max="1.5" data-haircut="${k}" value="${v}"></label>`)
-    .join('');
-  const gates = app.rules.gates
-    .map(
-      (g) => `<div class="switch"><div class="grow"><div>${esc(g.label)}</div><div class="small muted">Value B if met (₹)</div></div>
-        <input type="number" style="width:96px" min="0" step="50" data-gate-value="${g.id}" value="${Math.round((cfg.gateValues[g.id] ?? g.defaultValuePaise ?? 0) / 100)}">
-        <input type="checkbox" data-gate-on="${g.id}" ${cfg.activeGates.includes(g.id) ? 'checked' : ''} aria-label="Steer toward ${esc(g.label)}"></div>`,
-    )
-    .join('');
+  const rep = healthNow();
+  const worst = ['bad', 'warn'].find((l) => rep.items.some((i) => i.level === l));
+  const issues = rep.items.filter((i) => i.level === 'bad' || i.level === 'warn').length;
   const themeNow = window.cbTheme?.get() ?? 'noir';
   const themes = [
     ['noir', 'Noir'],
@@ -1632,10 +1643,63 @@ function viewSettings() {
     ['gold', 'Gold'],
     ['frost', 'Frost'],
   ];
-  return `<div class="cols settings-cols"><section>
-    ${healthBlock()}
-    <h2>Appearance</h2>
-    <div class="card">
+  const lock = Lock.readLock();
+  const cardsHtml = myCardsBlock();
+  const nCards = Object.keys(app.state.profile?.accounts || {}).length;
+  const lastSync = localStorage.getItem('cb.lastGmail');
+  const haircuts = Object.entries(cfg.haircuts)
+    .map(([k, v]) => `<label class="field"><span>${esc(currencyLabel(k))}</span><input type="number" step="0.01" min="0" max="1.5" data-haircut="${k}" value="${v}"></label>`)
+    .join('');
+  const gates = app.rules.gates
+    .map(
+      (g) => `<div class="switch"><div class="grow"><div>${esc(g.label)}</div><div class="small muted">Value if met (₹)</div></div>
+        <input type="number" style="width:96px" min="0" step="50" data-gate-value="${g.id}" value="${Math.round((cfg.gateValues[g.id] ?? g.defaultValuePaise ?? 0) / 100)}">
+        <input type="checkbox" data-gate-on="${g.id}" ${cfg.activeGates.includes(g.id) ? 'checked' : ''} aria-label="Steer toward ${esc(g.label)}"></div>`,
+    )
+    .join('');
+  const accountSummary = isDemo() ? 'Demo mode' : isGoogle() ? 'Signed in with Google' : isConfigured() ? 'Your Apps Script backend' : 'Not connected: sign in';
+
+  return [
+    {
+      group: 'Your account',
+      items: [
+        { id: 'account', title: 'Account', sub: accountSummary, body: () => noTitle(accountBlock(url, hasToken)) },
+        cardsHtml ? { id: 'cards', title: 'My cards', sub: nCards ? `${nCards} card${nCards > 1 ? 's' : ''}` : 'Add your cards', body: () => noTitle(cardsHtml) } : null,
+        {
+          id: 'sync',
+          title: 'Sync & backfill',
+          sub: isDemo() ? 'Demo data' : lastSync ? `Gmail checked ${ago(lastSync)}` : 'Read past alerts',
+          body: () => `<div class="card">
+      <div class="btns" style="margin-top:0">
+        <button class="btn" data-action="force-sync" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Force sync now</button>
+        <button class="btn" data-action="backfill" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Backfill 120 days</button>
+      </div>
+      <div class="small muted" style="margin-top:8px">Force sync reads new alerts now. Backfill re-reads the last 120 days of bank e-mails (use it after adding a card).</div>
+      ${app.backfill ? `<div class="small muted" style="margin-top:8px">${esc(app.backfill.status)}</div>` : ''}
+      ${app.lastError ? `<div class="alert">Last sync error: ${esc(app.lastError)}</div>` : ''}
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="switch"><div><div>Demo mode</div><div class="small muted">Sample transactions, no account needed</div></div><input type="checkbox" data-action="demo-toggle" ${isDemo() ? 'checked' : ''}></div>
+      ${isDemo() ? `<button class="btn ghost block" style="margin-top:8px" data-action="demo-reset">Regenerate demo data</button>` : ''}
+    </div>`,
+        },
+        {
+          id: 'health',
+          title: 'App health',
+          sub: worst ? `${issues} thing${issues > 1 ? 's' : ''} to check` : 'All good',
+          tone: worst,
+          body: () => noTitle(healthBlock()),
+        },
+      ],
+    },
+    {
+      group: 'Preferences',
+      items: [
+        {
+          id: 'appearance',
+          title: 'Appearance',
+          sub: themes.find((t) => t[0] === themeNow)?.[1] || 'Noir',
+          body: () => `<div class="card">
       <div class="swatches" role="radiogroup" aria-label="Theme">
         ${themes
           .map(
@@ -1645,52 +1709,83 @@ function viewSettings() {
           .join('')}
       </div>
       <div class="small muted" style="margin-top:10px">Auto follows your phone: Noir in dark mode, Frost in light mode.</div>
-    </div>
-
-    <h2>Privacy &amp; security</h2>
-    <div class="card">
+    </div>`,
+        },
+        {
+          id: 'privacy',
+          title: 'Privacy & security',
+          sub: [lock ? 'PIN lock on' : 'No PIN lock', isPrivate() ? 'amounts hidden' : null].filter(Boolean).join(' · '),
+          body: () => `<div class="card">
       <div class="switch"><div><div>Hide amounts</div><div class="small muted">Blurs every amount and card number. Also on the eye button at the top.</div></div><input type="checkbox" data-action="privacy" ${isPrivate() ? 'checked' : ''}></div>
       ${securityBlock()}
-    </div>
-
-    <h2>Your data</h2>
-    <div class="card stack">
+    </div>`,
+        },
+        {
+          id: 'scoring',
+          title: 'Rewards tuning',
+          sub: cfg.activeGates.length ? `Steering toward ${cfg.activeGates.length} target${cfg.activeGates.length > 1 ? 's' : ''}` : 'Point values and spend targets',
+          body: () => `<form data-form="config">
+      <div class="card"><div><strong>What a reward is worth to you</strong></div><div class="small muted" style="margin:4px 0 10px">1 = full value. Lower it for points you rarely redeem well.</div><div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">${haircuts}</div></div>
+      <div class="card" style="margin-top:10px"><div><strong>Spend targets to steer toward (max 3)</strong></div><div class="small muted" style="margin-top:4px">Milestones, lounge access and offer conditions. Turned on, suggestions favour the card that gets you there.</div>${gates || '<div class="small muted" style="margin-top:8px">None for your cards.</div>'}</div>
+      <button class="btn primary block" style="margin-top:10px" type="submit">Save</button>
+    </form>`,
+        },
+      ],
+    },
+    {
+      group: 'Data',
+      items: [
+        {
+          id: 'data',
+          title: 'Export & backup',
+          sub: 'CSV, backup file, restore',
+          body: () => `<div class="card stack">
       <div class="btns" style="margin-top:0">
         <button class="btn" data-action="export-all">Export all (CSV)</button>
         <button class="btn" data-action="backup">Download backup</button>
       </div>
       <label class="btn block ghost file-btn">Restore from backup…<input type="file" accept="application/json,.json" data-input="restore" hidden></label>
       <div class="small muted">CSV opens in Excel or Google Sheets. The backup is a JSON copy of this device's data and settings. It never includes your /exec URL or token.</div>
-    </div>
-    ${myCardsBlock()}
-    </section><section>
-    ${accountBlock(url, hasToken)}
+    </div>`,
+        },
+        {
+          id: 'about',
+          title: 'About',
+          sub: `Rulebook ${app.rules.version}`,
+          body: () => `<div class="card small muted">Rulebook ${esc(app.rules.version)} · ${app.state.txns.length} transactions on this device · ${app.queue.length} queued${app.state.serverTime ? ` · server ${fmtDateTime(app.state.serverTime)}` : ''}
+      <div style="margin-top:10px"><button class="btn sm ghost" data-action="wipe">Clear data on this device</button></div>
+    </div>`,
+        },
+      ],
+    },
+  ].map((g) => ({ ...g, items: g.items.filter(Boolean) }));
+}
 
-    <h2>Data</h2>
-    <div class="card">
-      <div class="switch"><div><div>Demo mode (no backend)</div><div class="small muted">Sample transactions across all 4 banks</div></div><input type="checkbox" data-action="demo-toggle" ${isDemo() ? 'checked' : ''}></div>
-      <div class="btns">
-        <button class="btn" data-action="force-sync" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Force sync now</button>
-        <button class="btn" data-action="backfill" ${isDemo() || !isConfigured() ? 'disabled' : ''}>Backfill 120 days</button>
-      </div>
-      ${app.backfill ? `<div class="small muted" style="margin-top:8px">${esc(app.backfill.status)}</div>` : ''}
-      ${app.lastError ? `<div class="alert">Last sync error: ${esc(app.lastError)}</div>` : ''}
-      ${isDemo() ? `<button class="btn ghost block" style="margin-top:8px" data-action="demo-reset">Regenerate demo data</button>` : ''}
-    </div>
-
-    <form data-form="config">
-      <h2>Payout haircuts</h2>
-      <div class="card"><div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">${haircuts}</div></div>
-      <h2>Gate steering (max 3)</h2>
-      <div class="card">${gates}</div>
-      <button class="btn primary block" style="margin-top:10px" type="submit">Save scoring settings</button>
-    </form>
-
-    <h2>About</h2>
-    <div class="card small muted">Rulebook ${esc(app.rules.version)} · ${app.state.txns.length} transactions on this device · ${app.queue.length} queued${app.state.serverTime ? ` · server ${fmtDateTime(app.state.serverTime)}` : ''}
-      <div style="margin-top:8px"><button class="btn sm ghost" data-action="wipe">Clear data on this device</button></div>
-    </div>
-    </section></div>`;
+function viewSettings() {
+  const groups = settingsPages();
+  const all = groups.flatMap((g) => g.items);
+  const open = all.find((p) => p.id === app.settingsPage) || null;
+  // Wide screens show the menu and a page side by side; the first page stands in when none is open.
+  const shown = open || all.find((p) => p.id === 'account') || all[0];
+  const menu = groups
+    .map(
+      (g) => `<h2>${esc(g.group)}</h2><div class="card menu">${g.items
+        .map(
+          (p) => `<button class="menu-row ${shown === p ? 'on' : ''}" data-action="settings-open" data-page="${p.id}">
+            <span class="menu-ic ${p.tone ? `tone-${p.tone}` : ''}">${setIcon(p.id)}</span>
+            <span class="grow"><span class="menu-title">${esc(p.title)}</span><span class="menu-sub">${esc(p.sub || '')}</span></span>
+            <span class="chev" aria-hidden="true">›</span></button>`,
+        )
+        .join('')}</div>`,
+    )
+    .join('');
+  return `<div class="settings-shell" data-open="${open ? 1 : 0}">
+    <section class="settings-menu">${menu}</section>
+    <section class="settings-page">
+      <div class="page-head"><button class="icon-btn back" data-action="settings-back" aria-label="Back to Settings">‹</button><h1>${esc(shown.title)}</h1></div>
+      ${shown.body()}
+    </section>
+  </div>`;
 }
 
 // ------------------------------------------------------------------ events
@@ -1733,6 +1828,17 @@ document.addEventListener('click', async (ev) => {
     }
     case 'tab':
       app.tab = el.dataset.tab;
+      if (app.tab === 'settings') app.settingsPage = el.dataset.page || null;
+      window.scrollTo(0, 0);
+      render();
+      break;
+    case 'settings-open':
+      app.settingsPage = el.dataset.page;
+      window.scrollTo(0, 0);
+      render();
+      break;
+    case 'settings-back':
+      app.settingsPage = null;
       window.scrollTo(0, 0);
       render();
       break;
@@ -1961,6 +2067,7 @@ document.addEventListener('click', async (ev) => {
     case 'sync-pill':
       if (isDemo() || !isConfigured()) {
         app.tab = 'settings';
+        app.settingsPage = 'account';
         render();
       } else if (isGoogle() && !G.savedToken()) await googleSignIn();
       else await sync({ full: true, quiet: false });

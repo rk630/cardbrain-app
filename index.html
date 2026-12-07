@@ -438,6 +438,25 @@
     .hc-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 30px 38px 56px 34px; gap: 8px; align-items: center; font-size: 12.5px; padding: 6px 0; }
     .hc-row > span:nth-child(n + 3) { text-align: right; }
     .hc-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    /* settings: grouped menu → page */
+    .menu { padding: 4px 0; overflow: hidden; }
+    .menu-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; background: none; border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+    .menu-row + .menu-row { border-top: 1px solid var(--glass-line-soft); }
+    .menu-row:active { background: var(--glass); }
+    .menu-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--glass-strong); color: var(--muted); flex: none; }
+    .menu-ic svg { width: 18px; height: 18px; }
+    .menu-ic.tone-bad { color: var(--bad); }
+    .menu-ic.tone-warn { color: var(--warn, #f5b942); }
+    .menu-title { display: block; font-weight: 600; }
+    .menu-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .menu-row .grow { min-width: 0; }
+    .chev { color: var(--faint); font-size: 22px; line-height: 1; }
+    .page-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 14px; }
+    .page-head h1 { font-size: 20px; margin: 0; font-weight: 700; }
+    .page-head .back { font-size: 26px; line-height: 1; }
+    .settings-page > h2:first-of-type { margin-top: 18px; }
+    .settings-shell[data-open="0"] .settings-page { display: none; }
+    .settings-shell[data-open="1"] .settings-menu { display: none; }
     .redacted { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-word; margin-top: 4px; }
 
     /* ================= DESKTOP / WIDE SCREENS ================= */
@@ -462,6 +481,11 @@
       .toast { bottom: 28px; left: calc(50% + 126px); }
 
       .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+      .settings-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+      .settings-shell .settings-menu, .settings-shell .settings-page { display: block !important; }
+      .settings-menu { position: sticky; top: 76px; }
+      .settings-page .back { display: none; }
+      .menu-row.on { background: var(--glass-strong); }
       .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
       .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
       .split-side { position: sticky; top: 76px; }
