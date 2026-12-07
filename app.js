@@ -1439,12 +1439,16 @@ function typePreview(t) {
   const lines = t.buckets.filter((b) => b.rate > 0 || b.stepPaise).map((b) => esc(b.label) + where(b) + (b.capPaise ? ` <span class="faint">(up to ${money(b.capPaise)} ${PERIOD_WORD[b.period] || ''})</span>` : ''));
   const perks = (t.perks || []).map((p) => esc(p.label));
   const fee = t.fee?.annualPaise ? `Fee ${money(t.fee.annualPaise)}/yr${t.fee.waiverSpendPaise ? `, waived on ${money(t.fee.waiverSpendPaise)} spend` : ''}` : t.fee?.note ? esc(t.fee.note) : '';
+  const charges = (t.fees || []).map((f) => esc(f.label));
+  const changes = [...(t.changes || [])].sort((a, b) => String(b.effective).localeCompare(String(a.effective))).slice(0, 3);
   return `<div class="card stack small" style="background:transparent">
     <div><strong>${esc(t.name)}</strong>${t.network ? ` <span class="muted">· ${esc(t.network)}</span>` : ''}</div>
     ${lines.length ? `<div><div class="muted">Rewards</div>${lines.map((l) => `<div>• ${l}</div>`).join('')}</div>` : '<div class="muted">No rewards on spends.</div>'}
     ${perks.length ? `<div><div class="muted">Offers &amp; perks</div>${perks.map((l) => `<div>• ${l}</div>`).join('')}</div>` : ''}
+    ${charges.length ? `<details><summary class="muted">Extra charges (${charges.length})</summary>${charges.map((l) => `<div>• ${l}</div>`).join('')}</details>` : ''}
+    ${changes.length ? `<details><summary class="muted">Recent rule changes (${changes.length})</summary>${changes.map((c) => `<div>• ${esc(c.effective)}: ${esc(c.summary)}</div>`).join('')}</details>` : ''}
     ${fee ? `<div class="muted">${fee}</div>` : ''}
-    ${t.asOf ? `<div class="faint">Checked against the bank's official terms, ${esc(t.asOf)}${t.confidence === 'low' ? ' · some details unconfirmed' : ''}.</div>` : ''}
+    ${t.verifiedAt || t.asOf ? `<div class="faint">Checked against the bank's official terms${t.verifiedAt ? ` on ${esc(t.verifiedAt)}` : ''}${t.asOf ? ` (terms ${esc(t.asOf)})` : ''}${t.confidence === 'low' ? ' · some details unconfirmed' : ''}.</div>` : ''}
   </div>`;
 }
 const PERIOD_WORD = { cal_month: 'a month', cal_quarter: 'a quarter', stmt_cycle: 'a statement', stmt_quarter: 'a statement quarter', card_year: 'a card year' };

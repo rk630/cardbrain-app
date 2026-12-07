@@ -310,7 +310,14 @@ export function txnSpend(t) {
     category: normCategory(t.category),
     channel: t.channel || 'pos',
     forex: !!t.currency && t.currency !== 'INR',
+    day: istDay(t.txn_ts),
   };
+}
+
+/** Day of the week in IST: 0 = Sunday ... 6 = Saturday. */
+export function istDay(ts) {
+  const ms = toMs(ts);
+  return Number.isFinite(ms) ? new Date(ms + 5.5 * HOUR).getUTCDay() : null;
 }
 
 const inRange = (t, r) => {
@@ -327,6 +334,7 @@ export function normalizeSpend(s) {
     channel: s.channel,
     forex: !!s.forex,
     upiOk: s.upiOk !== false,
+    day: s.day ?? null,
   };
 }
 
@@ -334,6 +342,8 @@ export function normalizeSpend(s) {
 
 function bucketMatches(rules, account, b, s) {
   if (s.forex ? !b.forex : b.forex) return false;
+  // Day-limited rates (e.g. weekend dining): only on those IST weekdays.
+  if (b.days && !b.days.includes(s.day)) return false;
   if (b.merchants && !b.merchants.includes(s.merchant)) return false;
   if (b.categories && !b.categories.includes(s.category)) return false;
   if (b.channels && !b.channels.includes(s.channel)) return false;
@@ -345,8 +355,34 @@ function bucketMatches(rules, account, b, s) {
 }
 
 export function bucketFor(rules, account, spend) {
-  for (const b of account.buckets || []) if (bucketMatches(rules, account, b, spend)) return b;
+  for (const b of account.buckets || []) if (!b.tier && bucketMatches(rules, account, b, spend)) return b;
   return null;
+}
+
+/**
+ * Spend tiers (e.g. "35 points per ₹200 on spends above ₹1.5 lakh a month"): a bucket with
+ * tier: { period, abovePaise } is a top-up over the normal bucket, on the part of this spend that lies above
+ * the threshold, counting the card's earlier spends in that period (excluding the tier's excluded categories).
+ */
+function tierTopUp(ctx, account, spend, base) {
+  const A = spend.amountPaise;
+  let best = null;
+  for (const t of account.buckets || []) {
+    if (!t.tier || !bucketMatches(ctx.rules, account, t, spend)) continue;
+    const range = periodRange(t.tier.period || 'cal_month', ctx.now, account);
+    let spent = 0;
+    for (const x of ctx.txnsFor(account.id)) {
+      if (!inRange(x, range)) continue;
+      const s = txnSpend(x);
+      if ((t.excludeCategories || []).includes(s.category)) continue;
+      spent += s.amountPaise;
+    }
+    const above = Math.max(0, spent + A - t.tier.abovePaise) - Math.max(0, spent - t.tier.abovePaise);
+    const extra = above > 0 ? rawEarn(t, above) - (base ? rawEarn(base, above) : 0) : 0;
+    const v = { bucket: t, above, extra, leftToTier: Math.max(0, t.tier.abovePaise - spent) };
+    if (!best || v.extra > best.extra) best = v;
+  }
+  return best;
 }
 
 export function effRate(b) {
@@ -706,8 +742,8 @@ function estimateAvail(ctx, account, poolIds) {
   return { availPaise: pool.limitPaise - Math.max(0, used), asOf: new Date(ctx.now).toISOString(), estimated: true };
 }
 
-function monthCategorySpend(ctx, account, category) {
-  const r = periodRange('cal_month', ctx.now, account);
+function monthCategorySpend(ctx, account, category, period = 'cal_month') {
+  const r = periodRange(period, ctx.now, account);
   let sum = 0;
   for (const t of ctx.txnsFor(account.id)) if (normCategory(t.category) === category && inRange(t, r)) sum += Number(t.amount_paise);
   return sum;
@@ -725,6 +761,24 @@ function feesFor(ctx, account, spend) {
   for (const f of account.fees || []) {
     if (f.categories && !f.categories.includes(spend.category)) continue;
     if (f.minSinglePaise != null && A <= f.minSinglePaise) continue;
+    if (f.flatPaise) {
+      // A fixed fee per transaction (e.g. ₹199 + GST on rent).
+      cost += f.flatPaise;
+      notes.push(f.label);
+      if (!f.rate) continue;
+    }
+    if (f.wholeOverPaise != null) {
+      // Charged on the WHOLE period total once it crosses the threshold (e.g. SBI: 1% on all utility spend
+      // once the cycle's utility total passes ₹50,000): crossing it now costs the whole total, after that each spend.
+      const before = monthCategorySpend(ctx, account, spend.category, f.period || 'stmt_cycle');
+      const after = before + A;
+      const base = after <= f.wholeOverPaise ? 0 : before > f.wholeOverPaise ? A : after;
+      if (base > 0) {
+        cost += Math.round((base * bp(f.rate)) / 10000);
+        notes.push(f.label);
+      }
+      continue;
+    }
     if (f.monthlyOverPaise != null) {
       const m = monthCategorySpend(ctx, account, spend.category);
       const over = Math.max(0, m + A - f.monthlyOverPaise) - Math.max(0, m - f.monthlyOverPaise);
@@ -871,6 +925,13 @@ function scoreRoute(ctx, account, spend) {
           if (first > 0 && first < A) r.split = { firstPaise: first, restPaise: A - first };
         }
         if (capLeft === 0) r.notes.push('Cap used up');
+      }
+      const tier = tierTopUp(ctx, account, spend, b);
+      if (tier?.extra > 0) {
+        earned += tier.extra;
+        r.notes.push(`${tier.bucket.label} on ${formatINR(tier.above)}`);
+      } else if (tier) {
+        r.notes.push(`${formatINR(tier.leftToTier)} more this ${tier.bucket.tier.period === 'stmt_cycle' ? 'statement' : 'month'} for ${tier.bucket.label}`);
       }
       const h = ctx.cfg.haircuts[b.currency] ?? 1;
       r.vEarn = Math.round(h * earned);
@@ -1040,6 +1101,7 @@ function ladderFor(ctx, spend, results) {
 export function rankCards(spend, state, rules, opts = {}) {
   const ctx = makeCtx(state, rules, opts);
   const s = normalizeSpend(spend);
+  if (s.day == null) s.day = istDay(ctx.now);
   const exclude = new Set(opts.excludeAccounts || []);
   let results = [];
   for (const account of rules.accounts) {
